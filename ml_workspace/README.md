@@ -7,10 +7,22 @@ resulting `.tflite` files and runs them on device; nothing here runs at runtime
 `0005` (matte the photo, then classify the cutout) and `0009` (a detector finds the boxes, so a
 photo may hold several garments).
 
+## Scanner v2 data preparation
+
+[`scanner_v2/`](scanner_v2/) is the approved 15-class flat-lay dataset contract. Its
+preparation pipeline reuses the existing deduplicated merge, adds second-hand and
+high-resolution accessory photographs, and restricts Fashionpedia to training-only
+Mantel and Topi supplements. It has not replaced the models shipped in the app.
+See [`scanner_v2/README.md`](scanner_v2/README.md) for the source layout, split rules,
+and verification commands.
+
 ## Layout
 
 | Path | Committed? | What it is |
 |---|---|---|
+| `scanner_v2/labels.json` | yes | the 15-class scanner v2 contract and all source-label mappings |
+| `scripts/prepare_scanner_v2.py` | yes | builds the scanner v2 ImageFolder, global manifest, split assertions, and class counts |
+| `scripts/export_second_hand.py` | yes | exports mapped second-hand records with their PNG alpha preserved |
 | `labels.json` | yes | semantic source of truth: one entry per catalogue `articleType` (143 of them) plus the CC0 bootstrap vocabulary, each with `category`, Indonesian `name`, `keep` and the `dataset` it belongs to |
 | `artifacts/classes.json` | yes | the catalogue classifier's class list. **`labels[i]` is the label score `i` means** — this file *is* the model's output order. The CC0 bootstrap export carries its own list at `bootstrap/artifacts/classes.json` (see "Where the models stand") |
 | `scripts/prepare_data.py` | yes | Kaggle download, label cleanup, stratified 80/10/10 split, writes `artifacts/classes.json` |

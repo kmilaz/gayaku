@@ -109,6 +109,37 @@ The build refuses missing boxes, unknown classes, and boxes outside image bounds
 
 Use `--count`, `--seed`, and `--val-frac` on `export` only before annotation starts. Changing them creates a different evaluation subset. Use `--annotations` and `--images-root` on `build` when the annotation tool exports COCO to another directory.
 
+## Current classifier baseline
+
+The shipped 12-class classifier was measured on the 992-photo local test split after mapping its labels into this 15-class contract. It reached top-1 **0.4778**, macro-F1 **0.4159**, with **10** predictions outside the contract (the retired `Rompi` label). This is a cross-domain baseline: the model was trained on Fashionpedia worn-garment crops, while this test split contains real flat-lay photographs.
+
+| class | precision | recall | F1 | support |
+| --- | ---: | ---: | ---: | ---: |
+| Alas_Kaki | 0.8718 | 0.4658 | 0.6071 | 73 |
+| Celana_Panjang | 0.9362 | 0.6471 | 0.7652 | 136 |
+| Celana_Pendek | 0.3944 | 0.9180 | 0.5517 | 61 |
+| Gaun | 0.6444 | 0.4915 | 0.5577 | 59 |
+| Hoodie | 0.0000 | 0.0000 | 0.0000 | 50 |
+| Jaket | 0.6554 | 0.4145 | 0.5079 | 234 |
+| Kaos | 0.4621 | 0.4653 | 0.4637 | 144 |
+| Kemeja | 0.3219 | 0.7231 | 0.4455 | 65 |
+| Mantel | 0.4848 | 0.3265 | 0.3902 | 49 |
+| Rok | 0.3284 | 0.3729 | 0.3492 | 59 |
+| Sweter | 0.1613 | 0.3000 | 0.2098 | 50 |
+| Topi | 0.1000 | 0.2500 | 0.1429 | 12 |
+
+The full evidence is `artifacts/scanner_v2/baseline_classifier.{json,md}`. Reproduce it with the conversion interpreter:
+
+```bash
+ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
+  ml_workspace/scripts/evaluate_classifier.py \
+  --classes ml_workspace/yolo/artifacts/crops/classes.json \
+  --report-json ml_workspace/artifacts/scanner_v2/baseline_classifier.json \
+  --report-md ml_workspace/artifacts/scanner_v2/baseline_classifier.md
+```
+
+This baseline measures the classifier alone. It does not include detector recall, matting failures, colour accuracy, or end-to-end scan success.
+
 ## Tests
 
 ```bash

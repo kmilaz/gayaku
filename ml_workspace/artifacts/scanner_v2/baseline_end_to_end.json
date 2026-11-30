@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "dataset": {
+    "data": "ml_workspace\\data\\merged",
+    "split": "test",
+    "mapping_source": "existing",
+    "photographs": 120,
+    "sampling": "up to 10 per class with seed 20261130",
+    "skipped": {}
+  },
+  "parameters": {
+    "detector_threshold": 0.25,
+    "duplicate_iou": 0.7,
+    "primary_selection": "largest area",
+    "color_evaluated": false
+  },
+  "models": {
+    "detector": {
+      "sha256": "72d2ba68cc390ecae3755c13f026a12acc5743f3a84818c6781455e55dd866cb",
+      "input_shape": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "output_shape": [
+        1,
+        9,
+        8400
+      ]
+    },
+    "matte": {
+      "sha256": "558136589a47e97f53944ac3f65ba56f4efb5f6bae8e92b573e7c463d20fdb58",
+      "input_shape": [
+        1,
+        320,
+        320,
+        3
+      ]
+    },
+    "classifier": {
+      "sha256": "dbc61f21563f90e32b0a896a79a711ac6ee461e235a0cd27fe6135170c9fb81e",
+      "input_shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "output_shape": [
+        1,
+        12
+      ],
+      "classes": [
+        "Celana_Panjang",
+        "Celana_Pendek",
+        "Gaun",
+        "Jaket",
+        "Kaos",
+        "Kemeja",
+        "Mantel",
+        "Rok",
+        "Rompi",
+        "Sepatu",
+        "Sweter",
+        "Topi"
+      ]
+    }
+  },
+  "metrics": {
+    "photographs": 120,
+    "detected": 115,
+    "detection_recall": 0.9583333333333334,
+    "processed": 115,
+    "label_correct": 48,
+    "end_to_end_label_accuracy": 0.4,
+    "classifier_category_correct": 71,
+    "classifier_category_accuracy": 0.5916666666666667,
+    "final_category_correct": 58,
+    "final_category_accuracy": 0.48333333333333334,
+    "label_and_final_category_correct": 29,
+    "label_and_final_category_accuracy": 0.24166666666666667,
+    "matte_fallbacks": 5,
+    "invalid_labels": 1,
+    "per_class": {
+      "Alas_Kaki": {
+        "support": 10,
+        "detected": 7,
+        "processed": 7,
+        "label_correct": 1
+      },
+      "Celana_Panjang": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "final_category_correct": 6,
+        "label_correct": 6
+      },
+      "Celana_Pendek": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "label_correct": 7,
+        "final_category_correct": 7
+      },
+      "Gaun": {
+        "support": 10,
+        "detected": 9,
+        "processed": 9,
+        "label_correct": 3,
+        "final_category_correct": 4
+      },
+      "Hoodie": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "final_category_correct": 5
+      },
+      "Jaket": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "label_correct": 8,
+        "final_category_correct": 8
+      },
+      "Kaos": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "label_correct": 5,
+        "final_category_correct": 5
+      },
+      "Kemeja": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "label_correct": 6,
+        "final_category_correct": 5
+      },
+      "Mantel": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "label_correct": 1,
+        "final_category_correct": 7
+      },
+      "Rok": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "label_correct": 7,
+        "final_category_correct": 7
+      },
+      "Sweter": {
+        "support": 10,
+        "detected": 10,
+        "processed": 10,
+        "final_category_correct": 4,
+        "label_correct": 1
+      },
+      "Topi": {
+        "support": 10,
+        "detected": 9,
+        "processed": 9,
+        "label_correct": 3
+      }
+    }
+  }
+}

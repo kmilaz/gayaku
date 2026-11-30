@@ -89,6 +89,26 @@ The manifest records source, item ID, original and final labels, hashes, split, 
 
 Fashion-1K is not an input to this tree. It stays reserved for real multi-item validation and test after a subset receives bounding boxes and labels.
 
+## Fashion-1K evaluation subset
+
+Export the initial 100-image subset. The same seed always selects the same images and assigns 50 to validation and 50 to test. This downloads about 164 MB and requires `datasets` plus Pillow:
+
+```bash
+python ml_workspace/scripts/fashion1k_eval.py export --count 100
+```
+
+The export writes selected images under `ml_workspace/data/fashion1k_source/images/` and an empty COCO file at `ml_workspace/data/fashion1k_source/annotations.json`. Annotate every visible wardrobe item in all 100 images with a bounding box and one of the 15 Subcategories. A multi-item image needs one annotation per item. Do not use an image until every item has been annotated.
+
+After completing the COCO annotations, build the evaluation tree:
+
+```bash
+python ml_workspace/scripts/fashion1k_eval.py build --force
+```
+
+The build refuses missing boxes, unknown classes, and boxes outside image bounds. It writes real photos to `ml_workspace/data/fashion1k_eval/images/{val,test}/`, one-class YOLO labels to `labels/{val,test}/`, and per-class counts to `dataset.json`. Every detector label is class `0`, named `item`; the original Subcategory remains available for analysis. In `data.yaml`, `train: images/val` and `val: images/test` are evaluation aliases so Ultralytics evaluates on the held-out test images; this tree is never used for training.
+
+Use `--count`, `--seed`, and `--val-frac` on `export` only before annotation starts. Changing them creates a different evaluation subset. Use `--annotations` and `--images-root` on `build` when the annotation tool exports COCO to another directory.
+
 ## Tests
 
 ```bash

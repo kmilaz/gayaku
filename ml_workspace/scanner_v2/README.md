@@ -109,6 +109,27 @@ The build refuses missing boxes, unknown classes, and boxes outside image bounds
 
 Use `--count`, `--seed`, and `--val-frac` on `export` only before annotation starts. Changing them creates a different evaluation subset. Use `--annotations` and `--images-root` on `build` when the annotation tool exports COCO to another directory.
 
+## Synthetic detector scenes
+
+The detector needs boxes, and the public garment sources do not have them. `scripts/compose_flatlay.py` makes scenes by pasting isolated garments onto a synthetic floor, so every pasted garment carries an exact box. These scenes are training-only; real multi-item Fashion-1K photographs remain the only detector test evidence.
+
+A raw-photo pilot on 2026-11-30 was rejected. It produced 20 scenes from 140 cut-outs and covered all 18 old merged labels, but the app's U-2-Net matte kept hangers and hooks, patterned bedding between jeans legs, a mannequin head, and one isolated graphic patch. Items also overlapped with hard cuts. Training on those boxes would teach the detector to find hangers, bedding, and logos.
+
+The accepted source is the second-hand export, whose publisher already removed the background. Its alpha becomes the garment mask, so the matte is not applied again:
+
+```bash
+python ml_workspace/scripts/compose_flatlay.py \
+  --source ml_workspace/data/second_hand/train \
+  --contract ml_workspace/scanner_v2/labels.json --mapping-source second_hand \
+  --require-alpha \
+  --out ml_workspace/data/flatlay_second_hand \
+  --count 2000 --val 200 --min-items 1 --max-items 4 --size 640 --seed 42
+```
+
+`--require-alpha` refuses opaque photographs instead of silently falling back to the contaminated matte. The folder mapping merges `T-shirt`, `Tank Top`, and `Training Top` into `Kaos`, and discards ambiguous second-hand labels. The source is `train` only; the official second-hand `test` split must not feed synthetic training data.
+
+Before training, inspect a contact sheet from every composition run. The script checks alpha coverage, minimum size, and masks that fill their bounding box, but it cannot decide whether a cut-out is semantically clean. A run with hangers, background inside the garment, or an isolated logo is rejected even when the script exits zero.
+
 ## Current classifier baseline
 
 The shipped 12-class classifier was measured on the 992-photo local test split after mapping its labels into this 15-class contract. It reached top-1 **0.4778**, macro-F1 **0.4159**, with **10** predictions outside the contract (the retired `Rompi` label). This is a cross-domain baseline: the model was trained on Fashionpedia worn-garment crops, while this test split contains real flat-lay photographs.
@@ -198,4 +219,4 @@ ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
 python -m unittest discover -s ml_workspace/tests -p "test_*.py"
 ```
 
-The tests validate the label contract, duplicate conflict handling, held-out split priority, and a complete miniature dataset containing all 15 classes. They do not download a dataset.
+The tests validate the label contract, duplicate conflict handling, held-out split priority, a complete miniature dataset containing all 15 classes, contract mapping for composition, and the alpha-source guard. They do not download a dataset.

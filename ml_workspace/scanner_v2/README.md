@@ -130,6 +130,8 @@ python ml_workspace/scripts/compose_flatlay.py \
 
 Before training, inspect a contact sheet from every composition run. The script checks alpha coverage, minimum size, and masks that fill their bounding box, but it cannot decide whether a cut-out is semantically clean. A run with hangers, background inside the garment, or an isolated logo is rejected even when the script exits zero.
 
+`Mantel` has no flat-lay alpha source. An audit of its existing photographs found 21 of 36 cutouts defective in the first sample and only 19 clean in the first 108 accepted train cutouts, mostly because of hangers and mannequins. Do not matte that class in bulk, and do not rely on manual curation for synthetic detector scenes. The 1,600 Fashionpedia `Mantel` crops stay classifier training data only. The shipped detector already found all 49 real `Mantel` test photographs and chose `Outerwear` for 41, so the planned class-agnostic detector can proceed without synthetic `Mantel` scenes; its recall must still be reported on the real split. See `../artifacts/scanner_v2/mantel_cutout_audit.md` for the samples, their limits, and the remaining options.
+
 ## Current classifier baseline
 
 The shipped 12-class classifier was measured on the 992-photo local test split after mapping its labels into this 15-class contract. It reached top-1 **0.4778**, macro-F1 **0.4159**, with **10** predictions outside the contract (the retired `Rompi` label). This is a cross-domain baseline: the model was trained on Fashionpedia worn-garment crops, while this test split contains real flat-lay photographs.

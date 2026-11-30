@@ -1,0 +1,98 @@
+# Scanner v2: 15-class flat-lay dataset
+
+This directory is the label contract for the scanner approved in the GAYAKU ML plan. It does not replace the model currently shipped in the app. The first output is an auditable dataset, not a model swap.
+
+## Classes and sources
+
+`labels.json` defines 15 Subcategories and every source-label mapping. Unlisted source labels are discarded. Important choices include:
+
+- `Polo` and `Kaos_Lengan_Panjang` become `Kaos`.
+- `Jeans` becomes `Celana_Panjang`.
+- `Blazer`, `Jaket_Denim`, and `Jaket_Olahraga` become `Jaket`.
+- All footwear variants, including `Sandals`, `Flip Flops`, and `Sports Sandals`, become `Alas_Kaki`.
+- Second-hand `Top` and `Outerwear` stay discarded because they are ambiguous.
+- Fashionpedia contributes only `Mantel` and `Topi` crops from its existing training tree. Those photographs are training-only and never enter validation or test.
+
+## Prepare the inputs
+
+1. Export the second-hand source. This downloads about 2.84 GB and requires `datasets` plus Pillow:
+
+   ```bash
+   ml_workspace/yolo/.venv-convert312/Scripts/python.exe ml_workspace/scripts/export_second_hand.py
+   ```
+
+   Add `--limit 100 --out .amp/in/second-hand-smoke` for a small export. The output keeps PNG transparency.
+
+2. Make Fashion Product Images available with this layout:
+
+   ```text
+   ml_workspace/data/fashion_product/
+   ├── images/<product-id>.jpg
+   └── styles.csv
+   ```
+
+   Use `paramaggarwal/fashion-product-images-dataset`, the high-resolution source. On Kaggle, point `--fashion-product-dir` at its input directory instead of copying the approximately 24.8 GB dataset to a laptop. The small mirror has very small images and is only suitable for metadata smoke tests.
+
+3. Keep the existing deduplicated merge and the Fashionpedia crop tree at their default paths:
+
+   ```text
+   ml_workspace/data/merged/manifest.csv
+   ml_workspace/data/crops/train/Mantel/
+   ml_workspace/data/crops/train/Topi/
+   ```
+
+## Build and verify the dataset
+
+Run from the repository root:
+
+```bash
+python ml_workspace/scripts/prepare_scanner_v2.py
+```
+
+For a small end-to-end check with generated artifacts outside Git:
+
+```bash
+python ml_workspace/scripts/prepare_scanner_v2.py \
+  --limit-per-source-class 5 \
+  --out .amp/in/scanner-v2-smoke \
+  --link copy \
+  --force
+```
+
+The full run writes:
+
+- `ml_workspace/data/scanner_v2/{train,val,test}/<Class>/...` (git-ignored);
+- `ml_workspace/data/scanner_v2/manifest.csv` and `conflicts.csv` (git-ignored);
+- `ml_workspace/artifacts/scanner_v2/dataset.json` (committed evidence after a real run);
+- `ml_workspace/artifacts/scanner_v2/classes.json` (the model output order after a real run).
+
+A smoke run redirects both artifact files into its output directory so it cannot overwrite real evidence.
+
+## Split and duplicate rules
+
+| Source | Split rule |
+| --- | --- |
+| Existing CC0 + `Clothes_Dataset` | Preserve the split in the deduplicated merged manifest |
+| Second-hand | Preserve official `test`; hash each official `train` item into `train` or `val` |
+| Fashion Product | Hash each product ID into 80% train, 10% val, and 10% test |
+| Fashionpedia | Use only existing `crops/train/Mantel` and `crops/train/Topi`, all assigned to train |
+
+Every photograph is fingerprinted again across all sources. The final tree uses these rules:
+
+- A duplicate group with different final labels is dropped as ambiguous.
+- A duplicate group with one final label keeps one photograph.
+- When splits disagree, test wins over val and val wins over train. A photograph held out by any source cannot enter training through another source.
+- Remaining ties use source priority, larger file size, and path order so a rerun is deterministic.
+- The run fails if a SHA-256, basename, or similar dHash reaches two splits without evidence that the photographs differ.
+
+The manifest records source, item ID, original and final labels, hashes, split, and the reason for every keep or drop decision.
+
+Fashion-1K is not an input to this tree. It stays reserved for real multi-item validation and test after a subset receives bounding boxes and labels.
+
+## Tests
+
+```bash
+python -m unittest discover -s ml_workspace/tests -p "test_*.py"
+```
+
+The tests validate the label contract, duplicate conflict handling, held-out split priority, and a complete miniature dataset containing all 15 classes. They do not download a dataset.

@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "dataset": "gayaku/scanner-v2",
+  "classes": {
+    "Alas_Kaki": { "category": "Shoes", "name": "Alas Kaki" },
+    "Celana_Panjang": { "category": "Bottoms", "name": "Celana Panjang" },
+    "Celana_Pendek": { "category": "Bottoms", "name": "Celana Pendek" },
+    "Gaun": { "category": "Tops", "name": "Gaun" },
+    "Hoodie": { "category": "Outerwear", "name": "Hoodie" },
+    "Jaket": { "category": "Outerwear", "name": "Jaket" },
+    "Jam_Tangan": { "category": "Accessories", "name": "Jam Tangan" },
+    "Kacamata": { "category": "Accessories", "name": "Kacamata" },
+    "Kaos": { "category": "Tops", "name": "Kaos" },
+    "Kemeja": { "category": "Tops", "name": "Kemeja" },
+    "Mantel": { "category": "Outerwear", "name": "Mantel" },
+    "Rok": { "category": "Bottoms", "name": "Rok" },
+    "Sweter": { "category": "Outerwear", "name": "Sweter" },
+    "Tas": { "category": "Accessories", "name": "Tas" },
+    "Topi": { "category": "Accessories", "name": "Topi" }
+  },
+  "sources": {
+    "existing": {
+      "mapping": {
+        "Blazer": "Jaket",
+        "Celana_Panjang": "Celana_Panjang",
+        "Celana_Pendek": "Celana_Pendek",
+        "Gaun": "Gaun",
+        "Hoodie": "Hoodie",
+        "Jaket": "Jaket",
+        "Jaket_Denim": "Jaket",
+        "Jaket_Olahraga": "Jaket",
+        "Jeans": "Celana_Panjang",
+        "Kaos": "Kaos",
+        "Kaos_Lengan_Panjang": "Kaos",
+        "Kemeja": "Kemeja",
+        "Mantel": "Mantel",
+        "Polo": "Kaos",
+        "Rok": "Rok",
+        "Sepatu": "Alas_Kaki",
+        "Sweter": "Sweter",
+        "Topi": "Topi"
+      }
+    },
+    "second_hand": {
+      "mapping": {
+        "T-shirt": "Kaos",
+        "Tank Top": "Kaos",
+        "Training Top": "Kaos",
+        "Shirt": "Kemeja",
+        "Blouse": "Kemeja",
+        "Dress": "Gaun",
+        "Trousers": "Celana_Panjang",
+        "Jeans": "Celana_Panjang",
+        "Shorts": "Celana_Pendek",
+        "Skirt": "Rok",
+        "Hoodie": "Hoodie",
+        "Jacket": "Jaket",
+        "Denim Jacket": "Jaket",
+        "Blazer": "Jaket",
+        "Winter Jacket": "Jaket",
+        "Rain Jacket": "Jaket",
+        "Jacker": "Jaket",
+        "Sweater": "Sweter",
+        "Cardigan": "Sweter"
+      },
+      "notable_discards": {
+        "Top": "ambiguous garment type",
+        "Outerwear": "ambiguous garment type",
+        "Tunic": "outside the 15-class contract",
+        "Tights": "outside the 15-class contract",
+        "Vest": "outside the 15-class contract",
+        "Pajamas": "outside the 15-class contract",
+        "Robe": "outside the 15-class contract",
+        "Nightgown": "outside the 15-class contract",
+        "Night Gown": "outside the 15-class contract",
+        "Rain Trousers": "outside the 15-class contract",
+        "Winter Trousers": "outside the 15-class contract"
+      }
+    },
+    "fashion_product": {
+      "mapping": {
+        "Casual Shoes": "Alas_Kaki",
+        "Sports Shoes": "Alas_Kaki",
+        "Formal Shoes": "Alas_Kaki",
+        "Heels": "Alas_Kaki",
+        "Flats": "Alas_Kaki",
+        "Booties": "Alas_Kaki",
+        "Sandals": "Alas_Kaki",
+        "Flip Flops": "Alas_Kaki",
+        "Sports Sandals": "Alas_Kaki",
+        "Caps": "Topi",
+        "Hat": "Topi",
+        "Handbags": "Tas",
+        "Backpacks": "Tas",
+        "Clutches": "Tas",
+        "Duffel Bag": "Tas",
+        "Messenger Bag": "Tas",
+        "Laptop Bag": "Tas",
+        "Rucksacks": "Tas",
+        "Waist Pouch": "Tas",
+        "Sunglasses": "Kacamata",
+        "Watches": "Jam_Tangan"
+      },
+      "notable_discards": {
+        "Wallets": "a wallet is not Tas in this contract",
+        "all_unlisted_labels": "outside the 15-class contract"
+      }
+    },
+    "fashionpedia": {
+      "mapping": {
+        "Mantel": "Mantel",
+        "Topi": "Topi"
+      },
+      "split": "train_only",
+      "input": "ml_workspace/data/crops/train",
+      "note": "Worn-garment crops supplement training only; they never enter validation or test."
+    }
+  }
+}

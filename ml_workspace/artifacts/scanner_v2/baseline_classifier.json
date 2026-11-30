@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "model": {
+    "path": "flutter_app\\assets\\models\\garment_classifier.tflite",
+    "sha256": "dbc61f21563f90e32b0a896a79a711ac6ee461e235a0cd27fe6135170c9fb81e",
+    "classes": [
+      "Celana_Panjang",
+      "Celana_Pendek",
+      "Gaun",
+      "Jaket",
+      "Kaos",
+      "Kemeja",
+      "Mantel",
+      "Rok",
+      "Rompi",
+      "Sepatu",
+      "Sweter",
+      "Topi"
+    ],
+    "input_shape": [
+      1,
+      3,
+      224,
+      224
+    ],
+    "input_dtype": "float32",
+    "input_layout": "NCHW",
+    "output_shape": [
+      1,
+      12
+    ],
+    "output_dtype": "float32"
+  },
+  "dataset": {
+    "data": "ml_workspace\\data\\merged",
+    "split": "test",
+    "mapping_source": "existing",
+    "contract": "ml_workspace\\scanner_v2\\labels.json",
+    "skipped": {}
+  },
+  "metrics": {
+    "top1": 0.4778225806451613,
+    "macro_f1": 0.4159077626587994,
+    "correct": 474,
+    "invalid_predictions": 10,
+    "photographs": 992,
+    "per_class": {
+      "Alas_Kaki": {
+        "precision": 0.8717948717948718,
+        "recall": 0.4657534246575342,
+        "f1": 0.6071428571428571,
+        "support": 73
+      },
+      "Celana_Panjang": {
+        "precision": 0.9361702127659575,
+        "recall": 0.6470588235294118,
+        "f1": 0.7652173913043478,
+        "support": 136
+      },
+      "Celana_Pendek": {
+        "precision": 0.39436619718309857,
+        "recall": 0.9180327868852459,
+        "f1": 0.5517241379310345,
+        "support": 61
+      },
+      "Gaun": {
+        "precision": 0.6444444444444445,
+        "recall": 0.4915254237288136,
+        "f1": 0.5576923076923077,
+        "support": 59
+      },
+      "Hoodie": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 50
+      },
+      "Jaket": {
+        "precision": 0.6554054054054054,
+        "recall": 0.41452991452991456,
+        "f1": 0.5078534031413613,
+        "support": 234
+      },
+      "Kaos": {
+        "precision": 0.46206896551724136,
+        "recall": 0.4652777777777778,
+        "f1": 0.46366782006920415,
+        "support": 144
+      },
+      "Kemeja": {
+        "precision": 0.3219178082191781,
+        "recall": 0.7230769230769231,
+        "f1": 0.44549763033175355,
+        "support": 65
+      },
+      "Mantel": {
+        "precision": 0.48484848484848486,
+        "recall": 0.32653061224489793,
+        "f1": 0.3902439024390244,
+        "support": 49
+      },
+      "Rok": {
+        "precision": 0.3283582089552239,
+        "recall": 0.3728813559322034,
+        "f1": 0.34920634920634924,
+        "support": 59
+      },
+      "Sweter": {
+        "precision": 0.16129032258064516,
+        "recall": 0.3,
+        "f1": 0.2097902097902098,
+        "support": 50
+      },
+      "Topi": {
+        "precision": 0.1,
+        "recall": 0.25,
+        "f1": 0.14285714285714288,
+        "support": 12
+      }
+    },
+    "confusion": {
+      "Alas_Kaki": {
+        "Alas_Kaki": 34,
+        "Celana_Panjang": 1,
+        "Celana_Pendek": 2,
+        "Gaun": 2,
+        "Jaket": 2,
+        "Kaos": 7,
+        "Mantel": 1,
+        "Sweter": 10,
+        "Topi": 12,
+        "__out_of_contract__": 2
+      },
+      "Celana_Panjang": {
+        "Alas_Kaki": 1,
+        "Celana_Panjang": 88,
+        "Celana_Pendek": 25,
+        "Jaket": 4,
+        "Kaos": 4,
+        "Kemeja": 4,
+        "Mantel": 1,
+        "Rok": 4,
+        "Sweter": 4,
+        "Topi": 1
+      },
+      "Celana_Pendek": {
+        "Celana_Pendek": 56,
+        "Gaun": 1,
+        "Jaket": 1,
+        "Kaos": 2,
+        "Rok": 1
+      },
+      "Gaun": {
+        "Celana_Panjang": 1,
+        "Celana_Pendek": 3,
+        "Gaun": 29,
+        "Jaket": 1,
+        "Kaos": 13,
+        "Kemeja": 4,
+        "Mantel": 2,
+        "Rok": 2,
+        "Sweter": 3,
+        "Topi": 1
+      },
+      "Hoodie": {
+        "Gaun": 2,
+        "Jaket": 15,
+        "Kaos": 14,
+        "Kemeja": 7,
+        "Mantel": 1,
+        "Rok": 2,
+        "Sweter": 7,
+        "Topi": 2
+      },
+      "Jaket": {
+        "Alas_Kaki": 2,
+        "Celana_Panjang": 2,
+        "Celana_Pendek": 13,
+        "Gaun": 1,
+        "Jaket": 97,
+        "Kaos": 16,
+        "Kemeja": 43,
+        "Mantel": 11,
+        "Rok": 9,
+        "Sweter": 27,
+        "Topi": 7,
+        "__out_of_contract__": 6
+      },
+      "Kaos": {
+        "Celana_Pendek": 12,
+        "Gaun": 5,
+        "Jaket": 4,
+        "Kaos": 67,
+        "Kemeja": 18,
+        "Mantel": 1,
+        "Rok": 22,
+        "Sweter": 13,
+        "Topi": 1,
+        "__out_of_contract__": 1
+      },
+      "Kemeja": {
+        "Celana_Pendek": 3,
+        "Jaket": 1,
+        "Kaos": 4,
+        "Kemeja": 47,
+        "Rok": 2,
+        "Sweter": 7,
+        "Topi": 1
+      },
+      "Mantel": {
+        "Celana_Pendek": 1,
+        "Gaun": 1,
+        "Jaket": 12,
+        "Kaos": 2,
+        "Kemeja": 12,
+        "Mantel": 16,
+        "Sweter": 4,
+        "Topi": 1
+      },
+      "Rok": {
+        "Celana_Panjang": 2,
+        "Celana_Pendek": 25,
+        "Gaun": 3,
+        "Kaos": 2,
+        "Kemeja": 2,
+        "Rok": 22,
+        "Sweter": 1,
+        "Topi": 1,
+        "__out_of_contract__": 1
+      },
+      "Sweter": {
+        "Celana_Pendek": 2,
+        "Jaket": 11,
+        "Kaos": 13,
+        "Kemeja": 6,
+        "Rok": 3,
+        "Sweter": 15
+      },
+      "Topi": {
+        "Alas_Kaki": 2,
+        "Gaun": 1,
+        "Kaos": 1,
+        "Kemeja": 3,
+        "Sweter": 2,
+        "Topi": 3
+      }
+    }
+  }
+}

@@ -162,6 +162,36 @@ ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
   --report-md ml_workspace/artifacts/scanner_v2/baseline_detector.md
 ```
 
+## Current end-to-end baseline
+
+The single-item path was run on a stratified sample of 10 photographs per ground-truth class: 120 photographs from the same test split. This sample is small enough that per-class recall is descriptive, not a stable benchmark.
+
+| metric | value |
+| --- | ---: |
+| detector recall | 0.9583 |
+| items processed | 115 / 120 |
+| end-to-end label accuracy | 0.4000 |
+| classifier Category accuracy | 0.5917 |
+| final app Category accuracy | 0.4833 |
+| label and final Category both correct | 0.2417 |
+| matte fallbacks | 5 |
+| out-of-contract labels | 1 |
+
+The final app Category follows the detector, while the fine label follows the classifier. This is why the final Category (0.4833) is lower than the classifier's own Category (0.5917): a correct classifier name can still be filed under the wrong wardrobe tab. `Alas_Kaki`, `Mantel`, `Sweter`, and `Topi` are the clearest label failures in this sample.
+
+Colour accuracy is not measured because the test set has no colour labels. Matte fallbacks mean U-2-Net covered less than 1% of the crop and the app used the whole crop as the mask.
+
+Evidence: `artifacts/scanner_v2/baseline_end_to_end.{json,md}`. Reproduce the sample with:
+
+```bash
+ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
+  ml_workspace/scripts/evaluate_end_to_end.py \
+  --classes ml_workspace/yolo/artifacts/crops/classes.json \
+  --per-class 10 \
+  --report-json ml_workspace/artifacts/scanner_v2/baseline_end_to_end.json \
+  --report-md ml_workspace/artifacts/scanner_v2/baseline_end_to_end.md
+```
+
 ## Tests
 
 ```bash

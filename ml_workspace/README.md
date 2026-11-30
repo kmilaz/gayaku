@@ -25,6 +25,7 @@ and verification commands.
 | `scripts/export_second_hand.py` | yes | exports mapped second-hand records with their PNG alpha preserved |
 | `scripts/evaluate_classifier.py` | yes | evaluates a TFLite classifier on an ImageFolder split and maps source labels into the 15-class contract |
 | `scripts/evaluate_detector.py` | yes | measures detector presence, primary Category, and extra boxes on the single-item flat-lay test split |
+| `scripts/evaluate_end_to_end.py` | yes | measures the single-item detector → crop → matte → classifier path |
 | `labels.json` | yes | semantic source of truth: one entry per catalogue `articleType` (143 of them) plus the CC0 bootstrap vocabulary, each with `category`, Indonesian `name`, `keep` and the `dataset` it belongs to |
 | `artifacts/classes.json` | yes | the catalogue classifier's class list. **`labels[i]` is the label score `i` means** — this file *is* the model's output order. The CC0 bootstrap export carries its own list at `bootstrap/artifacts/classes.json` (see "Where the models stand") |
 | `scripts/prepare_data.py` | yes | Kaggle download, label cleanup, stratified 80/10/10 split, writes `artifacts/classes.json` |

@@ -115,7 +115,7 @@ The detector needs boxes, and the public garment sources do not have them. `scri
 
 A raw-photo pilot on 2026-11-30 was rejected. It produced 20 scenes from 140 cut-outs and covered all 18 old merged labels, but the app's U-2-Net matte kept hangers and hooks, patterned bedding between jeans legs, a mannequin head, and one isolated graphic patch. Items also overlapped with hard cuts. Training on those boxes would teach the detector to find hangers, bedding, and logos.
 
-The accepted source is the second-hand export, whose publisher already removed the background. Its alpha becomes the garment mask, so the matte is not applied again:
+For a nine-class alpha-only pilot, use the second-hand export. Its publisher already removed the background, so its alpha becomes the garment mask and the matte is not applied again:
 
 ```bash
 python ml_workspace/scripts/compose_flatlay.py \
@@ -126,9 +126,23 @@ python ml_workspace/scripts/compose_flatlay.py \
   --count 2000 --val 200 --min-items 1 --max-items 4 --size 640 --seed 42
 ```
 
-`--require-alpha` refuses opaque photographs instead of silently falling back to the contaminated matte. The folder mapping merges `T-shirt`, `Tank Top`, and `Training Top` into `Kaos`, and discards ambiguous second-hand labels. The source is `train` only; the official second-hand `test` split must not feed synthetic training data.
+For the 14-class set, add the five classes that only Fashion Product supplies: Alas_Kaki, Topi, Tas, Jam_Tangan, and Kacamata. `scripts/build_flatlay_sources.py` links both sources into final class folders. The cap applies per original folder, so `T-shirt`, `Tank Top`, and `Training Top` all remain represented inside `Kaos`:
 
-Before training, inspect a contact sheet from every composition run. The script checks alpha coverage, minimum size, and masks that fill their bounding box, but it cannot decide whether a cut-out is semantically clean. A run with hangers, background inside the garment, or an isolated logo is rejected even when the script exits zero.
+```bash
+python ml_workspace/scripts/build_flatlay_sources.py \
+  --second-hand ml_workspace/data/second_hand \
+  --fashion-product /kaggle/input/fashion-product-images-dataset \
+  --out ml_workspace/data/flatlay_sources --limit 20
+
+python ml_workspace/scripts/compose_flatlay.py \
+  --source ml_workspace/data/flatlay_sources \
+  --out ml_workspace/data/flatlay_14 \
+  --count 2000 --val 200 --min-items 1 --max-items 4 --size 640 --seed 42
+```
+
+Second-hand images use their alpha. Fashion Product images are opaque product photographs and intentionally use the matte fallback, so this combined command does not pass `--require-alpha`. The second-hand source is `train` only; the official second-hand `test` split must not feed synthetic training data.
+
+Before training, inspect a contact sheet from every composition run. The script checks alpha coverage, minimum size, and masks that fill their bounding box, but it cannot decide whether a cut-out is semantically clean. A run with hangers, background inside the garment, or an isolated logo is rejected even when the script exits zero. This review matters most for the Fashion Product cut-outs because they use the matte.
 
 `Mantel` has no flat-lay alpha source. An audit of its existing photographs found 21 of 36 cutouts defective in the first sample and only 19 clean in the first 108 accepted train cutouts, mostly because of hangers and mannequins. Do not matte that class in bulk, and do not rely on manual curation for synthetic detector scenes. The 1,600 Fashionpedia `Mantel` crops stay classifier training data only. The shipped detector already found all 49 real `Mantel` test photographs and chose `Outerwear` for 41, so the planned class-agnostic detector can proceed without synthetic `Mantel` scenes; its recall must still be reported on the real split. See `../artifacts/scanner_v2/mantel_cutout_audit.md` for the samples, their limits, and the remaining options.
 
@@ -221,4 +235,4 @@ ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
 python -m unittest discover -s ml_workspace/tests -p "test_*.py"
 ```
 
-The tests validate the label contract, duplicate conflict handling, held-out split priority, a complete miniature dataset containing all 15 classes, contract mapping for composition, and the alpha-source guard. They do not download a dataset.
+The tests validate the label contract, duplicate conflict handling, held-out split priority, a complete miniature dataset containing all 15 classes, contract mapping for composition, the alpha-source guard, and combined source-tree building with per-folder limits. They do not download a dataset.

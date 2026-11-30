@@ -23,6 +23,7 @@ and verification commands.
 | `scanner_v2/labels.json` | yes | the 15-class scanner v2 contract and all source-label mappings |
 | `scripts/prepare_scanner_v2.py` | yes | builds the scanner v2 ImageFolder, global manifest, split assertions, and class counts |
 | `scripts/export_second_hand.py` | yes | exports mapped second-hand records with their PNG alpha preserved |
+| `scripts/build_flatlay_sources.py` | yes | links second-hand cut-outs and Fashion Product images into one final-class source tree with per-folder limits |
 | `scripts/evaluate_classifier.py` | yes | evaluates a TFLite classifier on an ImageFolder split and maps source labels into the 15-class contract |
 | `scripts/evaluate_detector.py` | yes | measures detector presence, primary Category, and extra boxes on the single-item flat-lay test split |
 | `scripts/evaluate_end_to_end.py` | yes | measures the single-item detector → crop → matte → classifier path |

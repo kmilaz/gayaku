@@ -140,6 +140,28 @@ ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
 
 This baseline measures the classifier alone. It does not include detector recall, matting failures, colour accuracy, or end-to-end scan success.
 
+## Current detector baseline
+
+The shipped detector was measured on the same 992 single-item photographs with the app's threshold 0.25, same-Category NMS at IoU 0.70, six-item cap, and largest-box selection. Each photograph has a Category label but no box annotation, so these numbers measure presence and Category, not mAP or localization.
+
+| threshold | detection recall | primary Category correct on found | correct over all photos | extra boxes |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.25 | 0.9617 | 0.6803 | 0.6542 | 321 |
+| 0.35 | 0.9456 | 0.7004 | 0.6623 | 206 |
+| 0.50 | 0.8982 | 0.7239 | 0.6502 | 74 |
+
+At the app threshold, the detector finds an item in 954 of 992 photographs, but the primary box names the right Category in only 649. It never assigns `Shoes` or `Accessories` correctly as the primary box on this flat-lay split. Tops recall is 0.9851, Bottoms 0.9766, and Outerwear 0.9843, but their primary Category accuracies are 0.6818, 0.7520, and 0.7454. This is the same worn-photo to flat-lay domain gap described in ADR-0009.
+
+The evidence is `artifacts/scanner_v2/baseline_detector.{json,md}`. Reproduce it with:
+
+```bash
+ml_workspace/yolo/.venv-convert312/Scripts/python.exe \
+  ml_workspace/scripts/evaluate_detector.py \
+  --classes ml_workspace/yolo/artifacts/crops/classes.json \
+  --report-json ml_workspace/artifacts/scanner_v2/baseline_detector.json \
+  --report-md ml_workspace/artifacts/scanner_v2/baseline_detector.md
+```
+
 ## Tests
 
 ```bash

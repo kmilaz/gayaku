@@ -36,9 +36,17 @@ def main(argv: list[str] | None = None) -> int:
         "--limit", type=int, default=0, help="records per source split; 0 means all"
     )
     parser.add_argument(
+        "--limit-per-label",
+        type=int,
+        default=0,
+        help="mapped records per source label; 0 means all",
+    )
+    parser.add_argument(
         "--force", action="store_true", help="replace the output directory"
     )
     args = parser.parse_args(argv)
+    if args.limit < 0 or args.limit_per_label < 0:
+        parser.error("--limit and --limit-per-label must be zero or greater")
 
     try:
         contract = json.loads(args.contract.read_text(encoding="utf-8"))
@@ -69,6 +77,11 @@ def main(argv: list[str] | None = None) -> int:
                 if label not in mapping:
                     discarded[label] += 1
                     continue
+                if (
+                    args.limit_per_label
+                    and counts[split][label] >= args.limit_per_label
+                ):
+                    continue
                 target = args.out / split / label / f"{split}_{index:06d}.png"
                 target.parent.mkdir(parents=True, exist_ok=True)
                 row["image"].save(target, "PNG")
@@ -79,6 +92,10 @@ def main(argv: list[str] | None = None) -> int:
             "source": DATASET,
             "licence": "CC BY 4.0",
             "note": "Front images with publisher-applied BiRefNet background removal.",
+            "options": {
+                "limit_per_split": args.limit,
+                "limit_per_label": args.limit_per_label,
+            },
             "counts": {
                 split: dict(sorted(counter.items()))
                 for split, counter in counts.items()

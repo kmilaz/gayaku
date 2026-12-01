@@ -50,6 +50,41 @@ const _accessory = WardrobeItem(
   imagePath: 'assets/images/jam.jpg',
 );
 
+/// Filed under `Tops`, because the five Categories have no one-piece slot.
+const _dress = WardrobeItem(
+  id: 'test-gaun',
+  name: 'Gaun',
+  category: 'Tops',
+  subcategory: 'Gaun',
+  color: Color(0xFF7B2D5E),
+  colorName: 'Marun',
+  formality: 4,
+  occasions: ['Formal'],
+  imagePath: 'assets/images/gaun.jpg',
+);
+
+const _secondDress = WardrobeItem(
+  id: 'test-gaun-2',
+  name: 'Gaun Pesta',
+  category: 'Tops',
+  subcategory: 'Gaun',
+  color: Color(0xFF2F4F6F),
+  formality: 4,
+  occasions: ['Formal'],
+  imagePath: 'assets/images/gaun2.jpg',
+);
+
+const _coat = WardrobeItem(
+  id: 'test-mantel',
+  name: 'Mantel',
+  category: 'Outerwear',
+  subcategory: 'Mantel',
+  color: Color(0xFFD8C3A5),
+  formality: 4,
+  occasions: ['Formal'],
+  imagePath: 'assets/images/mantel.jpg',
+);
+
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
@@ -74,6 +109,14 @@ void main() {
       expect(canPair(_top, _bottoms), isTrue);
       expect(canPair(_accessory, _accessory), isTrue);
     });
+
+    test('a one-piece garment takes no other top or bottom', () {
+      expect(canPair(_dress, _bottoms), isFalse);
+      expect(canPair(_dress, _top), isFalse);
+      expect(canPair(_dress, _secondDress), isFalse);
+      expect(canPair(_dress, _coat), isTrue);
+      expect(canPair(_dress, _accessory), isTrue);
+    });
   });
 
   group('recommendMatches', () {
@@ -92,6 +135,18 @@ void main() {
         reason: 'sorted descending',
       );
       expect(out.first.reasons, isNotEmpty);
+    });
+
+    test('a dress is never offered a skirt or a blouse', () {
+      final out = recommendMatches(_dress, [
+        _bottoms,
+        _top,
+        _coat,
+        _accessory,
+      ]);
+      expect(out.map((m) => m.item.name), isNot(contains('Celana')));
+      expect(out.map((m) => m.item.name), isNot(contains('Kaos')));
+      expect(out.map((m) => m.item.name), containsAll(['Mantel', 'Jam']));
     });
 
     test('a shared occasion and close formality raise the score', () {
@@ -117,6 +172,11 @@ void main() {
   });
 
   group('outfitScore', () {
+    test('a dress with a skirt scores 0, with a coat and a watch it scores', () {
+      expect(outfitScore([_dress, _bottoms]), 0);
+      expect(outfitScore([_dress, _coat, _accessory]), greaterThan(0));
+    });
+
     test('averages pairs and drops to 0 on a slot clash', () {
       final clash = outfitScore([_top, _otherTop]);
       expect(clash, 0, reason: 'two tops never pair');

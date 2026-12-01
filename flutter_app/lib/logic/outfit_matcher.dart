@@ -44,9 +44,32 @@ ColorHarmony harmonyOf(Color a, Color b) {
 /// Slots that stack on top of any outfit instead of competing with it.
 const layeringCategories = {'Outerwear', 'Accessories'};
 
+/// Garment types that cover the whole body, so they replace a top and a bottom.
+///
+/// `Gaun` is filed under the `Tops` Category, because the five Categories have
+/// no slot for a one-piece garment. Pairing on Category alone therefore offers
+/// a dress with a skirt, which nobody wears. The type is what tells them apart.
+const wholeBodyTypes = {'Gaun'};
+
+/// The slot the matcher pairs on: the Category, except for a one-piece garment.
+const wholeBodySlot = 'Whole';
+
+String slotOf(WardrobeItem item) =>
+    wholeBodyTypes.contains(item.subcategory) ? wholeBodySlot : item.category;
+
 /// Two pieces of the same slot never pair — except layers, which stack.
-bool canPair(WardrobeItem a, WardrobeItem b) =>
-    a.category != b.category || layeringCategories.contains(a.category);
+///
+/// A one-piece garment takes only what goes over or under it: layers, shoes and
+/// accessories, never another top or bottom.
+bool canPair(WardrobeItem a, WardrobeItem b) {
+  final left = slotOf(a);
+  final right = slotOf(b);
+  if (left == wholeBodySlot || right == wholeBodySlot) {
+    final other = left == wholeBodySlot ? right : left;
+    return other != wholeBodySlot && other != 'Tops' && other != 'Bottoms';
+  }
+  return left != right || layeringCategories.contains(left);
+}
 
 class MatchSuggestion {
   const MatchSuggestion({

@@ -1,0 +1,94 @@
+{
+  "photographs": 992,
+  "detector_recall": 0.998991935483871,
+  "classifier_whole_top1": 0.36693548387096775,
+  "classifier_whole_category": 0.5443548387096774,
+  "classifier_crop_top1": 0.34375,
+  "classifier_crop_category": 0.5221774193548387,
+  "per_class": {
+    "Jaket": {
+      "support": 234,
+      "found": 234,
+      "whole": 101,
+      "crop": 95,
+      "category": 128
+    },
+    "Celana_Panjang": {
+      "support": 136,
+      "found": 136,
+      "whole": 94,
+      "crop": 91,
+      "category": 102
+    },
+    "Celana_Pendek": {
+      "support": 61,
+      "found": 61,
+      "whole": 27,
+      "crop": 26,
+      "category": 33
+    },
+    "Gaun": {
+      "support": 59,
+      "found": 58,
+      "whole": 13,
+      "crop": 10,
+      "category": 27
+    },
+    "Hoodie": {
+      "support": 50,
+      "found": 50,
+      "whole": 4,
+      "crop": 4,
+      "category": 30
+    },
+    "Kaos": {
+      "support": 144,
+      "found": 144,
+      "whole": 53,
+      "crop": 50,
+      "category": 85
+    },
+    "Kemeja": {
+      "support": 65,
+      "found": 65,
+      "whole": 20,
+      "crop": 19,
+      "category": 24
+    },
+    "Mantel": {
+      "support": 49,
+      "found": 49,
+      "whole": 0,
+      "crop": 0,
+      "category": 19
+    },
+    "Rok": {
+      "support": 59,
+      "found": 59,
+      "whole": 6,
+      "crop": 6,
+      "category": 18
+    },
+    "Alas_Kaki": {
+      "support": 73,
+      "found": 73,
+      "whole": 33,
+      "crop": 26,
+      "category": 26
+    },
+    "Sweter": {
+      "support": 50,
+      "found": 50,
+      "whole": 10,
+      "crop": 10,
+      "category": 16
+    },
+    "Topi": {
+      "support": 12,
+      "found": 12,
+      "whole": 3,
+      "crop": 4,
+      "category": 10
+    }
+  }
+}

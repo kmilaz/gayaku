@@ -50,7 +50,7 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         .where((item) => item.category == 'Bottoms')
         .firstOrNull;
     _hasGenerated = existing != null;
-    _threshold = existing?.threshold ?? 0.6;
+    _threshold = (existing?.threshold ?? 0.6).clamp(0.50, 0.95);
   }
 
   @override
@@ -695,7 +695,7 @@ class _RecommendationControls extends StatelessWidget {
             children: [
               Expanded(
                 child: Slider(
-                  value: threshold,
+                  value: threshold.clamp(0.50, 0.95),
                   min: 0.50,
                   max: 0.95,
                   divisions: 9,

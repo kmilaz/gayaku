@@ -247,7 +247,11 @@ class SupabaseAuthService implements AuthService {
       return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
     }
     if (lower.contains('password should be at least')) {
-      return 'Password minimal 6 karakter.';
+      // The project decides the minimum, and the message names it; fall back to
+      // the rule the sign-up form enforces.
+      final minimum = RegExp(r'at least (\d+)').firstMatch(lower)?.group(1);
+      return 'Password minimal ${minimum ?? 8} karakter, ada huruf besar, '
+          'huruf kecil, dan angka.';
     }
     if (lower.contains('unable to validate email')) {
       return 'Format email tidak valid.';

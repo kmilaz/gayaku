@@ -510,6 +510,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildPasswordRuleItem(bool met, String label, AppPalette palette) {
+    final color = met ? Colors.green.shade400 : palette.inkMuted;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(
+            met ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 15,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                height: 16 / 12,
+                color: color,
+                fontWeight: met ? FontWeight.w500 : FontWeight.normal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- MODAL FORM INPUT PASSWORD BARU ---
   void _showChangePasswordBottomSheet(AppPalette palette) {
     final TextEditingController passwordController = TextEditingController();
@@ -522,84 +550,123 @@ class _ProfileScreenState extends State<ProfileScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (modalContext) {
-        return Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 24,
-            bottom: MediaQuery.of(modalContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Ubah Kata Sandi Baru',
-                style: GoogleFonts.bricolageGrotesque(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: palette.ink,
-                ),
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            final pw = passwordController.text;
+            final hasMinLength = pw.length >= 8;
+            final hasUppercase = RegExp(r'[A-Z]').hasMatch(pw);
+            final hasLowercase = RegExp(r'[a-z]').hasMatch(pw);
+            final hasDigit = RegExp(r'\d').hasMatch(pw);
+            final isPasswordValid =
+                hasMinLength && hasUppercase && hasLowercase && hasDigit;
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 24,
+                bottom: MediaQuery.of(modalContext).viewInsets.bottom + 24,
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: passwordController,
-                obscureText: true,
-                decoration: InputDecoration(
-                  hintText: 'Masukkan password baru (min. 6 karakter)',
-                  filled: true,
-                  fillColor: palette.canvas,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                ),
-                style: TextStyle(color: palette.ink, fontSize: 16),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: palette.accent,
-                    foregroundColor: palette.onAccent,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ubah Kata Sandi Baru',
+                    style: GoogleFonts.bricolageGrotesque(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: palette.ink,
                     ),
-                    elevation: 0,
                   ),
-                  onPressed: () async {
-                    final newPassword = passwordController.text.trim();
-                    if (newPassword.length < 6) {
-                      _showSnackBar('Password minimal 6 karakter.');
-                      return;
-                    }
-                    try {
-                      await authService.updatePassword(newPassword);
-                      if (!mounted || !modalContext.mounted) return;
-                      Navigator.pop(modalContext);
-                      showSuccessSnackBar(
-                        context,
-                        'Kata sandi berhasil diperbarui di database!',
-                      );
-                    } catch (e) {
-                      if (!modalContext.mounted) return;
-                      _showSnackBar('Gagal memperbarui kata sandi: $e');
-                    }
-                  },
-                  child: const Text(
-                    'Simpan Kata Sandi',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    onChanged: (_) => setSheetState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Masukkan password baru',
+                      filled: true,
+                      fillColor: palette.canvas,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                    ),
+                    style: TextStyle(color: palette.ink, fontSize: 16),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  _buildPasswordRuleItem(
+                    hasMinLength,
+                    'Minimal 8 karakter',
+                    palette,
+                  ),
+                  _buildPasswordRuleItem(
+                    hasUppercase,
+                    'Mengandung minimal 1 huruf besar (A-Z)',
+                    palette,
+                  ),
+                  _buildPasswordRuleItem(
+                    hasLowercase,
+                    'Mengandung minimal 1 huruf kecil (a-z)',
+                    palette,
+                  ),
+                  _buildPasswordRuleItem(
+                    hasDigit,
+                    'Mengandung minimal 1 angka (0-9)',
+                    palette,
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: palette.accent,
+                        foregroundColor: palette.onAccent,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: () async {
+                        final newPassword = passwordController.text.trim();
+                        if (!isPasswordValid) {
+                          _showSnackBar(
+                            'Password harus minimal 8 karakter, ada huruf besar, huruf kecil, dan angka.',
+                          );
+                          return;
+                        }
+                        try {
+                          await authService.updatePassword(newPassword);
+                          if (!mounted || !modalContext.mounted) return;
+                          Navigator.pop(modalContext);
+                          showSuccessSnackBar(
+                            context,
+                            'Kata sandi berhasil diperbarui di database!',
+                          );
+                        } catch (e) {
+                          if (!modalContext.mounted) return;
+                          _showSnackBar('Gagal memperbarui kata sandi: $e');
+                        }
+                      },
+                      child: const Text(
+                        'Simpan Kata Sandi',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

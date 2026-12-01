@@ -80,7 +80,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
     await tester.enterText(find.byType(TextField).at(0), 'Isabella');
     await tester.enterText(find.byType(TextField).at(1), 'isabella@gayaku.id');
-    await tester.enterText(find.byType(TextField).at(2), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(2), 'Rahasia123');
     await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign Up'));
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign Up'));
     await tester.pumpAndSettle();

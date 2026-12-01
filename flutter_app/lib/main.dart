@@ -27,6 +27,8 @@ const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+bool _handlingPasswordRecovery = false;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Fonts ship in assets/google_fonts/. Failing loudly beats silently fetching a
@@ -88,6 +90,7 @@ Future<void> main() async {
 void followAuthChanges(SupabaseClient client) {
   client.auth.onAuthStateChange.listen((state) async {
     if (state.event == AuthChangeEvent.passwordRecovery) {
+      _handlingPasswordRecovery = true;
       navigatorKey.currentState?.push(
         MaterialPageRoute(
           // Ganti dengan nama widget halaman ubah password di lib/screens/ kamu
@@ -97,6 +100,7 @@ void followAuthChanges(SupabaseClient client) {
       return;
     }
     if (state.event == AuthChangeEvent.signedOut) {
+      _handlingPasswordRecovery = false;
       await closeWardrobeStore();
       return;
     }
@@ -110,6 +114,12 @@ void followAuthChanges(SupabaseClient client) {
     await loadWardrobeFromBackend();
     await loadOutfitsFromBackend();
     await loadPlannerFromBackend();
+    if (_handlingPasswordRecovery && state.event == AuthChangeEvent.signedIn) {
+      _handlingPasswordRecovery = false;
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => const UpdatePasswordScreen()),
+      );
+    }
   });
 }
 

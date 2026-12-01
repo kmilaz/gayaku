@@ -27,8 +27,8 @@ void main() {
   ) async {
     await pumpScreen(tester);
 
-    await tester.enterText(find.byType(TextField).at(0), 'rahasia-baru');
-    await tester.enterText(find.byType(TextField).at(1), 'beda-sekali');
+    await tester.enterText(find.byType(TextField).at(0), 'RahasiaBaru1');
+    await tester.enterText(find.byType(TextField).at(1), 'BedaSekali2');
     await tester.tap(find.text('Simpan Password'));
     await tester.pumpAndSettle();
 

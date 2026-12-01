@@ -21,8 +21,31 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
+  String _password = '';
+
+  bool get _hasMinLength => _password.length >= 8;
+  bool get _hasUppercase => RegExp(r'[A-Z]').hasMatch(_password);
+  bool get _hasLowercase => RegExp(r'[a-z]').hasMatch(_password);
+  bool get _hasDigit => RegExp(r'\d').hasMatch(_password);
+
+  bool get _isPasswordValid =>
+      _hasMinLength && _hasUppercase && _hasLowercase && _hasDigit;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordController.addListener(_onPasswordChanged);
+  }
+
+  void _onPasswordChanged() {
+    setState(() {
+      _password = _passwordController.text;
+    });
+  }
+
   @override
   void dispose() {
+    _passwordController.removeListener(_onPasswordChanged);
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -32,17 +55,25 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
     final newPassword = _passwordController.text;
     final confirmPassword = _confirmController.text;
 
-    if (newPassword.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password minimal 6 karakter.')),
-      );
+    if (!_isPasswordValid) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Password harus minimal 8 karakter, ada huruf besar, huruf kecil, dan angka.',
+            ),
+          ),
+        );
       return;
     }
 
     if (newPassword != confirmPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Konfirmasi password tidak cocok.')),
-      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Konfirmasi password tidak cocok.')),
+        );
       return;
     }
 
@@ -71,6 +102,34 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _buildRuleItem(bool met, String label, AppPalette palette) {
+    final color = met ? Colors.green.shade400 : palette.inkMuted;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(
+            met ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 15,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                height: 16 / 12,
+                color: color,
+                fontWeight: met ? FontWeight.w500 : FontWeight.normal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -150,7 +209,24 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
+                _buildRuleItem(_hasMinLength, 'Minimal 8 karakter', palette),
+                _buildRuleItem(
+                  _hasUppercase,
+                  'Mengandung minimal 1 huruf besar (A-Z)',
+                  palette,
+                ),
+                _buildRuleItem(
+                  _hasLowercase,
+                  'Mengandung minimal 1 huruf kecil (a-z)',
+                  palette,
+                ),
+                _buildRuleItem(
+                  _hasDigit,
+                  'Mengandung minimal 1 angka (0-9)',
+                  palette,
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _confirmController,
                   obscureText: _obscureConfirm,

@@ -173,6 +173,16 @@ class SupabaseAuthService implements AuthService {
     );
     final user = res.user;
     if (user == null) throw const AuthException('Registrasi gagal.');
+
+    // Saat "Confirm email" aktif di Supabase, email yang sudah terdaftar
+    // mengembalikan user dengan identities kosong tanpa melempar error.
+    final identities = user.identities;
+    if (identities != null && identities.isEmpty) {
+      throw const AuthException(
+        'Email sudah terdaftar. Silakan masuk atau gunakan email lain.',
+      );
+    }
+
     // No session means the project requires email confirmation.
     return res.session == null ? null : _fromUser(user);
   });
@@ -232,8 +242,9 @@ class SupabaseAuthService implements AuthService {
       return 'Email atau password salah.';
     }
     if (lower.contains('already registered') ||
-        lower.contains('already exists')) {
-      return 'Email sudah terdaftar.';
+        lower.contains('already exists') ||
+        lower.contains('email_exists')) {
+      return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
     }
     if (lower.contains('password should be at least')) {
       return 'Password minimal 6 karakter.';

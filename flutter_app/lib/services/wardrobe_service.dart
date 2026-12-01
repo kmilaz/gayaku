@@ -65,7 +65,7 @@ class DemoWardrobeService implements WardrobeService {
       colorName: scan.colorName,
       color: scan.dominantColor,
       formality: scan.formality,
-      occasions: defaultOccasions(scan.category.id),
+      occasions: defaultOccasions(scan.category.id, subcategory: scan.label),
       confidence: scan.confidence,
     ),
   );
@@ -112,7 +112,7 @@ class SupabaseWardrobeService implements WardrobeService {
             'dominant_color': _hex(item.color),
             'formality': item.formality,
             'occasions': item.occasions.isEmpty
-                ? defaultOccasions(item.category)
+                ? defaultOccasions(item.category, subcategory: item.subcategory)
                 : item.occasions,
             'confidence': item.confidence,
             'image_file': _basename(item.imagePath),
@@ -142,7 +142,7 @@ class SupabaseWardrobeService implements WardrobeService {
           colorName: scan.colorName,
           color: scan.dominantColor,
           formality: scan.formality,
-          occasions: defaultOccasions(scan.category.id),
+          occasions: defaultOccasions(scan.category.id, subcategory: scan.label),
           confidence: scan.confidence,
         ),
       );
@@ -190,10 +190,14 @@ class SupabaseWardrobeService implements WardrobeService {
       imagePath: file.isEmpty ? '' : '$dir/$file',
       colorName: row['color_name'] as String? ?? '',
       color: _hexColor(row['dominant_color'] as String?),
-      formality: (row['formality'] as num?)?.toInt() ?? 3,
+      formality:
+          (row['formality'] as num?)?.toInt() ??
+          defaultFormality(category, subcategory: subcategory),
       // A row written before the `occasions` column falls back to the same
       // default the scanner applies, so old and new items match alike.
-      occasions: occasions.isEmpty ? defaultOccasions(category) : occasions,
+      occasions: occasions.isEmpty
+          ? defaultOccasions(category, subcategory: subcategory)
+          : occasions,
       confidence: (row['confidence'] as num?)?.toDouble(),
     );
   }

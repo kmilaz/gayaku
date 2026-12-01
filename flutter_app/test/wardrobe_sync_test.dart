@@ -56,27 +56,26 @@ void main() {
     },
   );
 
-  test(
-    'add derives subcategory and occasions the way the SQL backfill does',
-    () async {
-      final service = DemoWardrobeService();
-      final stored = await service.add(
-        ScanResult(
-          label: 'Kemeja',
-          category: GarmentCategory.tops,
-          suggestedName: 'Kemeja Putih',
-          confidence: 0.8,
-          colorName: 'Putih',
-          dominantColor: const Color(0xFFFFFFFF),
-          formality: 4,
-          cutoutPng: Uint8List(0),
-        ),
-      );
+  test('add derives subcategory and occasions from the garment type', () async {
+    final service = DemoWardrobeService();
+    final stored = await service.add(
+      ScanResult(
+        label: 'Kemeja',
+        category: GarmentCategory.tops,
+        suggestedName: 'Kemeja Putih',
+        confidence: 0.8,
+        colorName: 'Putih',
+        dominantColor: const Color(0xFFFFFFFF),
+        formality: 4,
+        cutoutPng: Uint8List(0),
+      ),
+    );
 
-      expect(stored.subcategory, 'Kemeja');
-      expect(stored.occasions, defaultOccasions('Tops'));
-    },
-  );
+    expect(stored.subcategory, 'Kemeja');
+    // A shirt is formal in a way the Tops Category is not: the type decides.
+    expect(stored.occasions, defaultOccasions('Tops', subcategory: 'Kemeja'));
+    expect(stored.occasions, contains('Formal'));
+  });
 
   test('a failed backend fetch never escapes the startup path', () async {
     // Regression: when the host could not be resolved the gotrue

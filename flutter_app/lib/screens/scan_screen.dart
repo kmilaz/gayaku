@@ -217,8 +217,14 @@ class _ScanScreenState extends State<ScanScreen> {
             imagePath: cutout.path,
             colorName: draft.colorName,
             color: draft.color,
-            formality: defaultFormality(draft.category),
-            occasions: defaultOccasions(draft.category),
+            formality: defaultFormality(
+              draft.category,
+              subcategory: draft.result.label,
+            ),
+            occasions: defaultOccasions(
+              draft.category,
+              subcategory: draft.result.label,
+            ),
           ),
         );
       }

@@ -96,6 +96,10 @@ class WardrobeItem {
   /// Dominant garment color, used for HSV color-harmony scoring.
   final Color color;
 
+  /// The `#RRGGBB` representation stored by `wardrobe_items.dominant_color`.
+  String get dominantColorHex =>
+      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
   /// 1 = santai, 5 = formal. Compared against a partner item's level.
   final int formality;
 
@@ -105,8 +109,36 @@ class WardrobeItem {
   /// Softmax score the scanner reported, 0..1; null when not scanned.
   final double? confidence;
 
-  /// Short-lived signed URL of the cutout in the private `cutouts` bucket.
+  /// The same garment with some fields replaced; used by the edit sheet.
+  WardrobeItem copyWith({
+    String? name,
+    String? category,
+    String? brand,
+    String? colorName,
+    String? imagePath,
+    Color? color,
+    int? formality,
+    List<String>? occasions,
+  }) => WardrobeItem(
+    id: id,
+    name: name ?? this.name,
+    category: category ?? this.category,
+    subcategory: subcategory,
+    imagePath: imagePath ?? this.imagePath,
+    label: label,
+    brand: brand ?? this.brand,
+    colorName: colorName ?? this.colorName,
+    color: color ?? this.color,
+    formality: formality ?? this.formality,
+    occasions: occasions ?? this.occasions,
+    confidence: confidence,
+  );
 }
+
+/// Folder under the app documents dir used for temporary garment cutouts.
+/// Supabase stores image references separately; recommendation runs on the
+/// already-loaded local wardrobe and does not need image access.
+const wardrobeCutoutDirName = 'garments';
 
 /// Category slots a combination is built from.
 const wardrobeSlots = <String>[

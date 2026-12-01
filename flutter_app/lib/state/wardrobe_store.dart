@@ -32,8 +32,14 @@ Future<void> _queue = Future<void>.value();
 /// Pass [path] (and [factory]) to point the store somewhere else — the tests
 /// run it on `sqflite_common_ffi` against a temp file. Calling it again is
 /// safe: the open connection is closed first and the rows are left alone.
-Future<void> initWardrobeStore({DatabaseFactory? factory, String? path}) {
-  final next = _queue.then((_) => _open(factory: factory, path: path));
+Future<void> initWardrobeStore({
+  DatabaseFactory? factory,
+  String? path,
+  String? userId,
+}) {
+  final next = _queue.then(
+    (_) => _open(factory: factory, path: path, userId: userId),
+  );
   // Keep the chain usable even when one open fails.
   _queue = next.then((_) {}, onError: (Object _) {});
   return next;
@@ -60,6 +66,31 @@ Future<void> addWardrobeItem(WardrobeItem item) async {
   wardrobeItems.value = await _readAll(db);
 }
 
+/// Rewrites the cache to match [remote] exactly: rows the backend no longer
+/// has are dropped, everything else is re-written from the server rows. Without
+/// the delete half an account that once held seeded demo garments keeps showing
+/// them forever — those rows are not on the server.
+Future<void> mirrorWardrobeCache(List<WardrobeItem> remote) async {
+  final db = _requireDb();
+  final ids = [for (final item in remote) item.id];
+  await db.transaction((txn) async {
+    if (ids.isEmpty) {
+      await txn.delete(_table);
+    } else {
+      final marks = List.filled(ids.length, '?').join(',');
+      await txn.delete(_table, where: 'id NOT IN ($marks)', whereArgs: ids);
+    }
+    for (final item in remote) {
+      await txn.insert(
+        _table,
+        _toRow(item),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  });
+  wardrobeItems.value = await _readAll(db);
+}
+
 /// Removes the row with [id]; a missing id is a no-op.
 Future<void> deleteWardrobeItem(String id) async {
   final db = _requireDb();
@@ -67,8 +98,23 @@ Future<void> deleteWardrobeItem(String id) async {
   wardrobeItems.value = await _readAll(db);
 }
 
-Future<void> _open({DatabaseFactory? factory, String? path}) async {
-  final resolved = path ?? await _documentsPath();
+/// Removes every row in [ids] with one statement, so a multi-select delete
+/// costs one write instead of one per garment.
+Future<void> deleteWardrobeItems(Iterable<String> ids) async {
+  final list = ids.toList();
+  if (list.isEmpty) return;
+  final db = _requireDb();
+  final marks = List.filled(list.length, '?').join(',');
+  await db.delete(_table, where: 'id IN ($marks)', whereArgs: list);
+  wardrobeItems.value = await _readAll(db);
+}
+
+Future<void> _open({
+  DatabaseFactory? factory,
+  String? path,
+  String? userId,
+}) async {
+  final resolved = path ?? await _documentsPath(userId);
   await _ensureParent(resolved);
 
   final previous = _db;
@@ -86,9 +132,16 @@ Future<void> _open({DatabaseFactory? factory, String? path}) async {
   wardrobeItems.value = await _readAll(db);
 }
 
-Future<String> _documentsPath() async {
+/// The cache file for [userId]. One file per account: a single shared
+/// `wardrobe.db` kept the previous user's garments on screen after a sign-out,
+/// because nothing mirrored them away until the next sync succeeded.
+String wardrobeCacheFileName(String? userId) =>
+    (userId == null || userId.isEmpty) ? _dbFileName : 'wardrobe-$userId.db';
+
+Future<String> _documentsPath(String? userId) async {
   final dir = await getApplicationDocumentsDirectory();
-  return '${dir.path}${Platform.pathSeparator}$_dbFileName';
+  return '${dir.path}${Platform.pathSeparator}'
+      '${wardrobeCacheFileName(userId)}';
 }
 
 /// sqflite will not create the folder, and a fresh install has none.

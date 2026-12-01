@@ -3,7 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import 'home_screen.dart';
+import '../navigation.dart';
+import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -20,7 +21,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// True while the sign-up request is in flight, so a double tap cannot send two.
   bool _busy = false;
 
+  String _password = '';
+
+  bool get _hasMinLength => _password.length >= 8;
+  bool get _hasUppercase => RegExp(r'[A-Z]').hasMatch(_password);
+  bool get _hasLowercase => RegExp(r'[a-z]').hasMatch(_password);
+  bool get _hasDigit => RegExp(r'\d').hasMatch(_password);
+
+  bool get _isPasswordValid =>
+      _hasMinLength && _hasUppercase && _hasLowercase && _hasDigit;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordController.addListener(_onPasswordChanged);
+  }
+
+  void _onPasswordChanged() {
+    setState(() {
+      _password = _passwordController.text;
+    });
+  }
+
+  @override
+  void dispose() {
+    _passwordController.removeListener(_onPasswordChanged);
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _backToSignIn() {
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    }
+  }
+
   Future<void> _signUp() async {
+    if (!_isPasswordValid) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Password harus minimal 8 karakter, ada huruf besar, huruf kecil, dan angka.',
+            ),
+          ),
+        );
+      return;
+    }
+
     setState(() => _busy = true);
     try {
       final user = await authService.signUp(
@@ -40,9 +96,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Navigator.of(context).pop();
         return;
       }
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()));
+      Navigator.of(context)
+          .pushReplacement(MaterialPageRoute(builder: (_) => const NavShell()));
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -50,6 +105,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _buildRuleItem(bool met, String label, AppPalette palette) {
+    final color = met ? Colors.green.shade400 : palette.inkMuted;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(
+            met ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 15,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                height: 16 / 12,
+                color: color,
+                fontWeight: met ? FontWeight.w500 : FontWeight.normal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -67,23 +150,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
               minHeight: MediaQuery.sizeOf(context).height * 0.35,
             ),
             width: double.infinity,
-            // Navy ground: `palette.ink` left the cream copy on near-white.
-            color: palette.canvas,
+            color: palette.action,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: Icon(
-                    Icons.arrow_back,
-                    size: 22,
-                    color: palette.onAction,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 34),
                 Text(
                   "Sign Up",
                   style: GoogleFonts.bricolageGrotesque(
@@ -97,7 +169,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Text(
                   "Sign up to discover amazing things near around you.",
                   style: TextStyle(
-                    color: palette.onAction.withValues(alpha: 0.7),
+                    color: palette.onAction.withValues(alpha: 0.85),
                     fontSize: 13,
                     height: 18 / 13,
                   ),
@@ -211,7 +283,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 10),
+
+                      // Indikator Aturan Sandi Real-Time
+                      _buildRuleItem(
+                        _hasMinLength,
+                        'Minimal 8 karakter',
+                        palette,
+                      ),
+                      _buildRuleItem(
+                        _hasUppercase,
+                        'Mengandung minimal 1 huruf besar (A-Z)',
+                        palette,
+                      ),
+                      _buildRuleItem(
+                        _hasLowercase,
+                        'Mengandung minimal 1 huruf kecil (a-z)',
+                        palette,
+                      ),
+                      _buildRuleItem(
+                        _hasDigit,
+                        'Mengandung minimal 1 angka (0-9)',
+                        palette,
+                      ),
+
+                      const SizedBox(height: 16),
 
                       // Tombol Sign Up
                       ElevatedButton(
@@ -243,12 +339,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       "Already have an account? ",
-                      style: TextStyle(fontSize: 16, height: 23 / 16),
+                      style: TextStyle(
+                        fontSize: 16,
+                        height: 23 / 16,
+                        color: palette.inkMuted,
+                      ),
                     ),
                     GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
+                      onTap: _backToSignIn,
                       child: Text(
                         "Sign In",
                         style: TextStyle(
@@ -263,6 +363,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 24),
               ],
+            ),
+          ),
+
+          // 3. Tombol Panah Kembali di Atas Agar Tidak Terhalang ScrollView
+          Positioned(
+            top: 48,
+            left: 24,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              icon: Icon(Icons.arrow_back, size: 22, color: palette.onAction),
+              onPressed: _backToSignIn,
             ),
           ),
         ],

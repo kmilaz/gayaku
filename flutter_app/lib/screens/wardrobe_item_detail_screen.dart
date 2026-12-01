@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../logic/outfit_matcher.dart';
 import '../models/wardrobe.dart';
+import '../services/wardrobe_service.dart';
 import '../state/outfit_store.dart';
 import '../state/wardrobe_store.dart';
+import '../state/wardrobe_sync.dart';
 import '../theme/app_theme.dart';
 import '../widgets/placeholder_image.dart';
 import '../widgets/note.dart';
+import '../widgets/app_snackbar.dart';
 
 /// Detail of one wardrobe item plus the pieces it pairs with.
 ///
 /// The ranking comes from [outfitFor] (color harmony, formality, occasion);
-/// saving the suggestion writes a row through the outfit backend.
-class WardrobeItemDetailScreen extends StatelessWidget {
+/// saving the suggestion writes a row through the outfit backend. Editing
+/// upserts the same id; deleting is refused while a combination still lists it.
+class WardrobeItemDetailScreen extends StatefulWidget {
   const WardrobeItemDetailScreen({super.key, required this.item, this.catalog});
 
   final WardrobeItem item;
@@ -21,13 +25,26 @@ class WardrobeItemDetailScreen extends StatelessWidget {
   final List<WardrobeItem>? catalog;
 
   @override
+  State<WardrobeItemDetailScreen> createState() =>
+      _WardrobeItemDetailScreenState();
+}
+
+class _WardrobeItemDetailScreenState extends State<WardrobeItemDetailScreen> {
+  /// The row as it stands now; edits replace it without a round trip.
+  late WardrobeItem _item = widget.item;
+
+  @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final catalog = this.catalog ?? wardrobeItems.value;
-    final matches = outfitFor(item, catalog);
+    final catalog = widget.catalog ?? wardrobeItems.value;
+    final matches = outfitFor(_item, catalog);
     final alternatives =
-        recommendMatches(item, catalog).length - matches.length;
+        recommendMatches(_item, catalog).length - matches.length;
+    final uses = [
+      for (final outfit in savedOutfits.value)
+        if (outfit.itemIds.contains(_item.id)) outfit,
+    ].length;
 
     return Scaffold(
       backgroundColor: palette.canvas,
@@ -37,11 +54,11 @@ class WardrobeItemDetailScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _TopBar(name: item.name),
+              _TopBar(item: _item, onEdit: _edit, onDelete: _delete),
               const SizedBox(height: 16),
-              _Hero(item: item),
+              _Hero(item: _item),
               const SizedBox(height: 16),
-              _AttributeRow(item: item),
+              _AttributeRow(item: _item, uses: uses),
               const SizedBox(height: 24),
               _SectionTitle(
                 title: 'Cocok Dipadukan Dengan',
@@ -66,19 +83,84 @@ class WardrobeItemDetailScreen extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 20),
-              _CombineButton(item: item, matches: matches),
+              _CombineButton(item: _item, matches: matches),
             ],
           ),
         ),
       ),
     );
   }
+
+  Future<void> _edit() async {
+    final edited = await showModalBottomSheet<WardrobeItem>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.of(context).sheet,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheet),
+      builder: (_) => WardrobeEditSheet(item: _item),
+    );
+    if (edited == null || !mounted) return;
+    try {
+      await saveWardrobeItem(edited);
+      if (!mounted) return;
+      setState(() => _item = edited);
+      showSuccessSnackBar(context, 'Perubahan tersimpan');
+    } on WardrobeException catch (e) {
+      if (mounted) showNote(context, e.message);
+    }
+  }
+
+  Future<void> _delete() async {
+    final used = [
+      for (final outfit in savedOutfits.value)
+        if (outfit.itemIds.contains(_item.id)) outfit,
+    ];
+    if (used.isNotEmpty) {
+      showNote(
+        context,
+        'Masih dipakai di ${used.length} kombinasi. Hapus kombinasinya dulu.',
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus baju?'),
+        content: Text('${_item.name} akan dihapus dari lemarimu.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await removeWardrobeItem(_item.id);
+      if (mounted) Navigator.of(context).pop();
+    } on WardrobeException catch (e) {
+      if (mounted) showNote(context, e.message);
+    }
+  }
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.name});
+  const _TopBar({
+    required this.item,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
-  final String name;
+  final WardrobeItem item;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +181,7 @@ class _TopBar extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            name,
+            item.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: textTheme.titleLarge!.copyWith(
@@ -108,7 +190,149 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ),
+        IconButton(
+          tooltip: 'Edit baju',
+          onPressed: onEdit,
+          icon: const Icon(Icons.edit_outlined, size: 20),
+          color: palette.ink,
+          style: IconButton.styleFrom(
+            backgroundColor: palette.sheet,
+            minimumSize: const Size(44, 44),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          tooltip: 'Hapus baju',
+          onPressed: onDelete,
+          icon: const Icon(Icons.delete_outline, size: 20),
+          color: palette.ink,
+          style: IconButton.styleFrom(
+            backgroundColor: palette.sheet,
+            minimumSize: const Size(44, 44),
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// Name, brand and category of one garment. Pops the edited copy.
+///
+/// Shared: the detail page edits one item with it, and the catalog's selection
+/// mode reuses it for a single selected tile.
+class WardrobeEditSheet extends StatefulWidget {
+  const WardrobeEditSheet({super.key, required this.item});
+
+  final WardrobeItem item;
+
+  @override
+  State<WardrobeEditSheet> createState() => _WardrobeEditSheetState();
+}
+
+class _WardrobeEditSheetState extends State<WardrobeEditSheet> {
+  late final TextEditingController _name = TextEditingController(
+    text: widget.item.name,
+  );
+  late final TextEditingController _brand = TextEditingController(
+    text: widget.item.brand,
+  );
+  late String _category = widget.item.category;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _brand.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Edit baju',
+            style: textTheme.titleLarge!.copyWith(
+              fontWeight: FontWeight.w700,
+              color: palette.ink,
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Nama'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _brand,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Brand (opsional)'),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Kategori',
+            style: textTheme.labelLarge!.copyWith(
+              fontWeight: FontWeight.w500,
+              color: palette.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final slot in wardrobeSlots)
+                ChoiceChip(
+                  label: Text(slot),
+                  selected: _category == slot,
+                  onSelected: (_) => setState(() => _category = slot),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.action,
+                foregroundColor: palette.onAction,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.panel,
+                ),
+              ),
+              child: const Text('Simpan Perubahan'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      showNote(context, 'Nama baju tidak boleh kosong');
+      return;
+    }
+    Navigator.of(context).pop(
+      widget.item.copyWith(
+        name: name,
+        brand: _brand.text.trim(),
+        category: _category,
+      ),
     );
   }
 }
@@ -177,9 +401,12 @@ class _Hero extends StatelessWidget {
 
 /// Color swatch, formality dots and occasion pills for the selected item.
 class _AttributeRow extends StatelessWidget {
-  const _AttributeRow({required this.item});
+  const _AttributeRow({required this.item, this.uses = 0});
 
   final WardrobeItem item;
+
+  /// How many saved combinations list this garment.
+  final int uses;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +448,14 @@ class _AttributeRow extends StatelessWidget {
           label: 'Formalitas ${item.formality}/5',
         ),
         for (final occasion in item.occasions) _Pill(label: occasion),
+        _Pill(
+          leading: Icon(
+            uses == 0 ? Icons.bookmark_border : Icons.bookmark,
+            size: 14,
+            color: palette.inkMuted,
+          ),
+          label: uses == 0 ? 'Belum dikombinasi' : 'Dipakai di $uses kombinasi',
+        ),
       ],
     );
   }
@@ -403,21 +638,66 @@ class _CombineButton extends StatelessWidget {
 
   /// Stores the base item plus its recommended partners as a saved combination.
   Future<void> _save(BuildContext context) async {
+    // Same rules as the outfit builder: overall score must meet the threshold
+    // and the name is asked for, not auto-generated.
+    final outfit = [item, ...matches.map((m) => m.item)];
+    final score = outfitScore(outfit);
+    const threshold = 0.6;
     if (matches.isEmpty) {
       showNote(context, 'Belum ada item untuk dikombinasikan');
       return;
     }
+    final hasTop = outfit.any((i) => i.category == 'Tops');
+    final hasBottom = outfit.any((i) => i.category == 'Bottoms');
+    if (!hasTop || !hasBottom) {
+      showNote(
+        context,
+        'Pastikan atasan (Tops) dan bawahan (Bottoms) terisi sebelum menyimpan',
+      );
+      return;
+    }
+    if (score < threshold) {
+      showNote(context, 'Skor kombinasi belum memenuhi batas minimum');
+      return;
+    }
+    var enteredName = 'Kombinasi ${item.name}';
+    final chosenName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Nama Kombinasi'),
+        content: TextFormField(
+          initialValue: enteredName,
+          autofocus: true,
+          onChanged: (value) => enteredName = value,
+          decoration: const InputDecoration(
+            hintText: 'Nama kombinasi, mis. Kuliah Senin',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(enteredName),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (chosenName == null) return;
+    final name = chosenName.trim();
     try {
       await saveOutfit(
         SavedOutfit(
           id: newOutfitId(),
-          name: 'Setelan ${item.name}',
-          itemIds: [item.id, ...matches.map((m) => m.item.id)],
-          threshold: 0.80,
+          name: name.isEmpty ? 'Kombinasi ${item.name}' : name,
+          itemIds: outfit.map((i) => i.id).toList(),
+          threshold: threshold,
         ),
       );
       if (context.mounted) {
-        showNote(context, 'Kombinasi tersimpan di tab Kombinasi');
+        showSuccessSnackBar(context, 'Kombinasi tersimpan di tab Kombinasi');
       }
     } on OutfitException catch (e) {
       if (context.mounted) showNote(context, e.message);

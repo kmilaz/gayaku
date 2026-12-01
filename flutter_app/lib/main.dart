@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/home_screen.dart';
+import 'navigation.dart';
 import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/update_password_screen.dart';
 import 'services/auth_service.dart';
 import 'services/outfit_service.dart';
 import 'services/wardrobe_service.dart';
@@ -22,38 +25,54 @@ import 'theme/app_theme.dart';
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+bool _handlingPasswordRecovery = false;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Fonts ship in assets/google_fonts/. Failing loudly beats silently fetching a
   // different face at runtime.
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  // The wardrobe is a database, not a constant: read it before the first frame
-  // so the home and wardrobe screens never flash an empty catalog.
-  await initWardrobeStore();
-
-  // ponytail: SQLite is what the screens read today; Supabase is the shared
-  // copy behind the same service seam. Without credentials the app runs on
-  // DemoAuthService/DemoWardrobeService, so the UI still works before a
-  // project exists - see supabase/README.md for the switch-over.
+  // Supabase first: the cache file is per account, so the store needs to know
+  // who is signed in before it opens anything. A restored session answers that
+  // without a network round trip.
+  SupabaseClient? client;
   if (_supabaseUrl.isNotEmpty && _supabaseKey.isNotEmpty) {
     try {
       await Supabase.initialize(
         url: _supabaseUrl,
         publishableKey: _supabaseKey,
       );
-      final client = Supabase.instance.client;
+      client = Supabase.instance.client;
+
+      debugPrint('Supabase user at startup: ${client.auth.currentUser?.id}');
       useAuthService(SupabaseAuthService(client));
       useWardrobeService(SupabaseWardrobeService(client));
       useOutfitService(SupabaseOutfitService(client));
       usePlannerService(SupabasePlannerService(client));
-    } catch (_) {
-      // Wrong URL or no network at launch: demo services keep the UI usable
-      // instead of leaving the splash screen up forever.
+    } catch (error, stack) {
+      debugPrint('Supabase initialization failed; using demo services: $error');
+      debugPrint('$stack');
     }
   }
 
-  runApp(const GayakuApp());
+  // The wardrobe is a database, not a constant: read it before the first frame
+  // so the home and wardrobe screens never flash an empty catalog.
+  await initWardrobeStore(userId: client?.auth.currentUser?.id);
+
+  bool hasSeenOnboarding = true;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
+  } catch (e) {
+    debugPrint('Failed to read onboarding status: $e');
+  }
+
+  runApp(GayakuApp(hasSeenOnboarding: hasSeenOnboarding));
+
+  if (client != null) followAuthChanges(client);
 
   // Supabase is the shared wardrobe and SQLite is the offline copy. Fired after
   // the first frame, not awaited: the token refresh retries with backoff, so a
@@ -64,21 +83,77 @@ Future<void> main() async {
   unawaited(loadPlannerFromBackend());
 }
 
+/// Keeps the local cache in step with whoever is signed in. The file is per
+/// account, so a sign-in opens that account's file and pulls its rows, and a
+/// sign-out closes it — previously one shared `wardrobe.db` meant the next
+/// person saw the previous account's garments until a sync happened to succeed.
+void followAuthChanges(SupabaseClient client) {
+  client.auth.onAuthStateChange.listen((state) async {
+    if (state.event == AuthChangeEvent.passwordRecovery) {
+      _handlingPasswordRecovery = true;
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(
+          // Ganti dengan nama widget halaman ubah password di lib/screens/ kamu
+          builder: (_) => const UpdatePasswordScreen(),
+        ),
+      );
+      return;
+    }
+    if (state.event == AuthChangeEvent.signedOut) {
+      _handlingPasswordRecovery = false;
+      await closeWardrobeStore();
+      return;
+    }
+    if (state.event != AuthChangeEvent.signedIn &&
+        state.event != AuthChangeEvent.initialSession) {
+      return;
+    }
+    final id = state.session?.user.id;
+    if (id == null) return;
+    await initWardrobeStore(userId: id);
+    await loadWardrobeFromBackend();
+    await loadOutfitsFromBackend();
+    await loadPlannerFromBackend();
+    if (_handlingPasswordRecovery && state.event == AuthChangeEvent.signedIn) {
+      _handlingPasswordRecovery = false;
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => const UpdatePasswordScreen()),
+      );
+    }
+  });
+}
+
 class GayakuApp extends StatelessWidget {
-  const GayakuApp({super.key});
+  const GayakuApp({super.key, this.hasSeenOnboarding = true});
+
+  final bool hasSeenOnboarding;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Gayaku',
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
-      // A stored session still starts on its own: opening the app on the login
-      // form while the token is alive made every relaunch look like a logout.
-      home: authService.currentUser == null
-          ? const LoginScreen()
-          : const HomeScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: globalThemeMode,
+      builder: (context, currentMode, _) {
+        return ValueListenableBuilder<String>(
+          valueListenable: globalLanguage,
+          builder: (context, langCode, _) {
+            return MaterialApp(
+              navigatorKey: navigatorKey,
+              title: 'Gayaku',
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: currentMode,
+              locale: Locale(langCode),
+              // A stored session still starts on its own: opening the app on the login
+              // form while the token is alive made every relaunch look like a logout.
+              home: authService.currentUser != null
+                  ? const NavShell()
+                  : (hasSeenOnboarding
+                        ? const LoginScreen()
+                        : const OnboardingScreen()),
+            );
+          },
+        );
+      },
     );
   }
 }

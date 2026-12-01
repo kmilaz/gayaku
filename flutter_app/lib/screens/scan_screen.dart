@@ -14,7 +14,9 @@ import '../models/wardrobe.dart';
 import '../services/wardrobe_service.dart';
 import '../state/wardrobe_store.dart';
 import '../state/wardrobe_sync.dart';
+import '../navigation.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_snackbar.dart';
 
 /// Runs the models over one photo. Injectable so widget tests can drive the
 /// screen without loading real `.tflite` files.
@@ -201,7 +203,7 @@ class _ScanScreenState extends State<ScanScreen> {
       final directory =
           await (widget.documentsDirectory ??
               getApplicationDocumentsDirectory)();
-      final folder = Directory('${directory.path}/garments');
+      final folder = Directory('${directory.path}/$wardrobeCutoutDirName');
       await folder.create(recursive: true);
       for (final draft in _drafts) {
         final id = newWardrobeItemId();
@@ -228,10 +230,17 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
         );
       }
-      navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text('$label tersimpan di Wardrobe')),
-      );
+      // Inside the shell the scanner is a page, not a pushed route: popping it
+      // would tear down the only route (black screen, and the next back press
+      // leaves the app). Hand the user back to the wardrobe instead.
+      if (mounted) {
+        showSuccessSnackBar(context, '$label tersimpan di Wardrobe');
+      }
+      if (navigator.canPop()) {
+        navigator.pop();
+      } else if (mounted) {
+        openNavDestination(context, 1);
+      }
     } on FileSystemException {
       messenger.showSnackBar(
         const SnackBar(content: Text('Gagal menyimpan gambar potongan.')),
@@ -239,6 +248,12 @@ class _ScanScreenState extends State<ScanScreen> {
     } on WardrobeException catch (e) {
       // Backend menolak (RLS, sesi habis): jangan pura-pura tersimpan.
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } on Object catch (error, stack) {
+      debugPrint('Wardrobe save failed: $error');
+      debugPrint('$stack');
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal mengunggah dan menyimpan item.')),
+      );
     }
   }
 
@@ -489,7 +504,10 @@ class _TopBar extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Kembali',
-          onPressed: () => Navigator.of(context).pop(),
+          // Inside the shell there is no route to pop: back means home.
+          onPressed: () => navEmbedded(context)
+              ? openNavDestination(context, 0)
+              : Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back, size: 22),
           color: palette.ink,
           style: IconButton.styleFrom(

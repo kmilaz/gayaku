@@ -192,14 +192,14 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
   }
 
   void _recommend() {
-    setState(() {
-      _hasGenerated = true;
-    });
     final anchors = [
       _anchorTop,
       _anchorBottom,
     ].whereType<WardrobeItem>().toList();
     if (anchors.isEmpty) {
+      setState(() {
+        _hasGenerated = true;
+      });
       showNote(context, 'Pilih atasan, bawahan, atau keduanya terlebih dahulu');
       return;
     }
@@ -212,7 +212,8 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         );
     if (recommendations.isEmpty) {
       setState(() {
-        _picked = anchors;
+        _picked = [...anchors];
+        _hasGenerated = true;
       });
       showNote(
         context,
@@ -220,20 +221,40 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       );
       return;
     }
-    final first = recommendations.first.items;
-    final filtered = <WardrobeItem>[
-      for (final item in first)
-        if (_isAnchor(item.category) ||
-            first
-                .where((other) => other.category != item.category)
-                .every(
-                  (other) =>
-                      pairScore(other, item, occasion: _occasion) >= _threshold,
-                ))
-          item,
-    ];
+
+    final selected = [...anchors];
+    final bestRecommendation = recommendations.first.items;
+    for (final slot in ['Tops', 'Bottoms']) {
+      if (selected.any((item) => item.category == slot)) continue;
+      final item = bestRecommendation
+          .where((candidate) => candidate.category == slot)
+          .firstOrNull;
+      if (item != null) selected.add(item);
+    }
+
+    for (final slot in ['Shoes', 'Outerwear', 'Accessories']) {
+      if (selected.any((item) => item.category == slot)) continue;
+      WardrobeItem? bestCandidate;
+      for (final recommendation in recommendations) {
+        for (final candidate in recommendation.items) {
+          if (candidate.category == slot &&
+              selected.every(
+                (existing) =>
+                    pairScore(existing, candidate, occasion: _occasion) >=
+                    _threshold,
+              )) {
+            bestCandidate = candidate;
+            break;
+          }
+        }
+        if (bestCandidate != null) break;
+      }
+      if (bestCandidate != null) selected.add(bestCandidate);
+    }
+
     setState(() {
-      _picked = filtered;
+      _picked = selected;
+      _hasGenerated = true;
     });
   }
 

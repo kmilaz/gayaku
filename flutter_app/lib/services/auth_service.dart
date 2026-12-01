@@ -175,12 +175,12 @@ class SupabaseAuthService implements AuthService {
     if (user == null) throw const AuthException('Registrasi gagal.');
 
     // Saat "Confirm email" aktif di Supabase, email yang sudah terdaftar
-    // mengembalikan user dengan identities kosong tanpa melempar error.
+    // mengembalikan user dengan identities kosong tanpa melempar error. Pesannya
+    // sama untuk kedua kemungkinan: memberi tahu mana yang terjadi berarti
+    // membocorkan apakah sebuah alamat sudah punya akun.
     final identities = user.identities;
     if (identities != null && identities.isEmpty) {
-      throw const AuthException(
-        'Email sudah terdaftar. Silakan masuk atau gunakan email lain.',
-      );
+      throw const AuthException(_emailTaken);
     }
 
     // No session means the project requires email confirmation.
@@ -234,6 +234,12 @@ class SupabaseAuthService implements AuthService {
     );
   }
 
+  /// Shown whether the address is free or taken. Naming the actual case would
+  /// let anyone test whether an email already has an account.
+  static const _emailTaken =
+      'Kalau email ini belum terdaftar, kami mengirim tautan konfirmasi. '
+      'Kalau sudah terdaftar, silakan masuk dengan akun tersebut.';
+
   /// Supabase error strings are English and shown to the user, so the ones a
   /// user can actually trigger get an Indonesian equivalent.
   static String _friendly(String message) {
@@ -244,7 +250,7 @@ class SupabaseAuthService implements AuthService {
     if (lower.contains('already registered') ||
         lower.contains('already exists') ||
         lower.contains('email_exists')) {
-      return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
+      return _emailTaken;
     }
     if (lower.contains('password should be at least')) {
       // The project decides the minimum, and the message names it; fall back to

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:flutter_app/models/wardrobe.dart';
 import 'package:flutter_app/services/outfit_service.dart';
 import 'package:flutter_app/state/outfit_store.dart';
 import 'package:flutter_app/state/planner_store.dart';
@@ -127,5 +128,54 @@ void main() {
     expect(look.items, hasLength(1));
     expect(look.colorHarmony, 90);
     expect(look.imagePath, wardrobeFixture.first.imagePath);
+  });
+
+  test('look categories and images are normalized for planner slots', () {
+    const categories = [
+      'top',
+      'TOPS',
+      'bottom',
+      'BOTTOMS',
+      'outerwear',
+      'accessory',
+      'ACCESSORIES',
+      'shoe',
+      'SHOES',
+    ];
+    final catalog = [
+      for (var index = 0; index < categories.length; index++)
+        WardrobeItem(
+          id: 'planner-item-$index',
+          name: 'Garment $index',
+          category: categories[index],
+          imagePath: 'image-$index.png',
+        ),
+    ];
+    final look = lookFromOutfit(
+      SavedOutfit(
+        id: 'planner-slots',
+        name: 'Planner slots',
+        itemIds: catalog.map((item) => item.id).toList(),
+        threshold: 0.8,
+      ),
+      catalog,
+    );
+
+    expect(look.items, hasLength(categories.length));
+    expect(look.items.map((item) => item.type), [
+      'Tops',
+      'Tops',
+      'Bottoms',
+      'Bottoms',
+      'Outerwear',
+      'Accessories',
+      'Accessories',
+      'Shoes',
+      'Shoes',
+    ]);
+    expect(
+      look.items.map((item) => item.imagePath),
+      catalog.map((item) => item.imagePath),
+    );
   });
 }

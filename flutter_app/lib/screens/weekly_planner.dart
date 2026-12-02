@@ -826,11 +826,30 @@ class _FeaturedOutfit extends StatefulWidget {
 
 class _FeaturedOutfitState extends State<_FeaturedOutfit> {
   bool _showOutfitActions = false;
+  String? _selectedSlotKey;
+
+  @override
+  void didUpdateWidget(covariant _FeaturedOutfit oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.outfit.outfitId != oldWidget.outfit.outfitId) {
+      _selectedSlotKey = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final outfit = widget.outfit;
+    final selectedSlot = _selectedSlotKey == null
+        ? null
+        : _outfitSlots
+              .where((slot) => slot.key == _selectedSlotKey)
+              .firstOrNull;
+    final selectedItem = selectedSlot == null
+        ? null
+        : outfit.look.items
+              .where((item) => _matchesSlot(item, selectedSlot))
+              .firstOrNull;
     return Column(
       children: [
         ClipRRect(
@@ -842,8 +861,12 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
               children: [
                 Positioned.fill(
                   child: PlaceholderImage(
-                    imagePath: outfit.look.imagePath,
-                    icon: Icons.checkroom_outlined,
+                    imagePath: selectedItem == null
+                        ? outfit.look.imagePath
+                        : selectedItem.imagePath,
+                    icon: selectedItem == null
+                        ? Icons.checkroom_outlined
+                        : selectedSlot!.icon,
                   ),
                 ),
                 DecoratedBox(
@@ -968,7 +991,7 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: _outfitSlots.length,
+          itemCount: _outfitSlots.length + 1,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 10,
@@ -976,27 +999,45 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
             mainAxisExtent: 82,
           ),
           itemBuilder: (context, index) {
+            if (index == _outfitSlots.length) {
+              return SizedBox.expand(
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('mark-complete'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: palette.action,
+                    foregroundColor: palette.onAction,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: widget.onToggleComplete,
+                  icon: Icon(
+                    outfit.complete
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline,
+                  ),
+                  label: Text(outfit.complete ? 'Planned' : 'Mark complete'),
+                ),
+              );
+            }
             final slot = _outfitSlots[index];
             final item = outfit.look.items
-                .where((item) => item.type.toLowerCase() == slot.itemType)
+                .where((item) => _matchesSlot(item, slot))
                 .firstOrNull;
-            return _OutfitItemCard(slot: slot, item: item);
+            return _OutfitItemCard(
+              key: ValueKey('outfit-slot-${slot.key}'),
+              slot: slot,
+              item: item,
+              isSelected: _selectedSlotKey == slot.key,
+              onTap: item == null
+                  ? null
+                  : () => setState(() => _selectedSlotKey = slot.key),
+            );
           },
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.action,
-              foregroundColor: palette.onAction,
-            ),
-            onPressed: widget.onToggleComplete,
-            icon: Icon(
-              outfit.complete ? Icons.check_circle : Icons.check_circle_outline,
-            ),
-            label: Text(outfit.complete ? 'Planned' : 'Mark complete'),
-          ),
         ),
       ],
     );
@@ -1004,89 +1045,123 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
 }
 
 class _OutfitItemCard extends StatelessWidget {
-  const _OutfitItemCard({required this.slot, required this.item});
+  const _OutfitItemCard({
+    super.key,
+    required this.slot,
+    required this.item,
+    this.onTap,
+    this.isSelected = false,
+  });
 
   final _OutfitSlot slot;
   final LookItem? item;
+  final VoidCallback? onTap;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final selectedItem = item;
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: palette.surface,
+    return Material(
+      color: palette.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 52,
-              height: 58,
-              child: selectedItem == null
-                  ? Container(
-                      color: palette.canvas,
-                      child: Icon(slot.icon, color: palette.accentInk),
-                    )
-                  : PlaceholderImage(
-                      imagePath: selectedItem.imagePath,
-                      icon: slot.icon,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            border: isSelected
+                ? Border.all(color: palette.accentInk, width: 1.5)
+                : null,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 52,
+                  height: 58,
+                  child: selectedItem == null
+                      ? Container(
+                          color: palette.canvas,
+                          child: Icon(slot.icon, color: palette.accentInk),
+                        )
+                      : PlaceholderImage(
+                          imagePath: selectedItem.imagePath,
+                          icon: slot.icon,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      slot.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: palette.inkMuted,
+                      ),
                     ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  slot.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: palette.inkMuted,
-                  ),
+                    const SizedBox(height: 3),
+                    Text(
+                      item?.name ?? 'Not included',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: palette.ink,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  item?.name ?? 'Not included',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 class _OutfitSlot {
-  const _OutfitSlot(this.label, this.itemType, this.icon);
+  const _OutfitSlot(this.key, this.label, this.itemTypes, this.icon);
 
+  final String key;
   final String label;
-  final String itemType;
+  final Set<String> itemTypes;
   final IconData icon;
 }
 
 const _outfitSlots = [
-  _OutfitSlot('Tops', 'top', Icons.checkroom_outlined),
-  _OutfitSlot('Bottom', 'bottom', Icons.checkroom_outlined),
-  _OutfitSlot('Accessories', 'accessory', Icons.diamond_outlined),
-  _OutfitSlot('Shoes', 'shoes', Icons.directions_walk_outlined),
+  _OutfitSlot('tops', 'Tops', {'top', 'tops'}, Icons.checkroom_outlined),
+  _OutfitSlot('bottoms', 'Bottoms', {
+    'bottom',
+    'bottoms',
+  }, Icons.checkroom_outlined),
+  _OutfitSlot('outerwear', 'Outerwear', {
+    'outerwear',
+  }, Icons.checkroom_outlined),
+  _OutfitSlot('accessories', 'Accessories', {
+    'accessory',
+    'accessories',
+  }, Icons.diamond_outlined),
+  _OutfitSlot('shoes', 'Shoes', {
+    'shoe',
+    'shoes',
+  }, Icons.directions_walk_outlined),
 ];
+
+bool _matchesSlot(LookItem item, _OutfitSlot slot) =>
+    slot.itemTypes.contains(item.type.trim().toLowerCase());
 
 class _EmptyDayCard extends StatelessWidget {
   const _EmptyDayCard({required this.dayName, required this.onTap});

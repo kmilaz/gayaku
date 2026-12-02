@@ -76,7 +76,7 @@ Look lookFromOutfit(SavedOutfit outfit, List<WardrobeItem> catalog) {
     items: [
       for (final item in items)
         LookItem(
-          type: item.category,
+          type: outfitCategoryLabel(item.category),
           name: item.name,
           imagePath: item.imagePath,
           icon: iconForCategory(item.category),
@@ -86,10 +86,31 @@ Look lookFromOutfit(SavedOutfit outfit, List<WardrobeItem> catalog) {
   );
 }
 
+String outfitCategoryKey(String category) =>
+    switch (category.trim().toLowerCase()) {
+      'top' || 'tops' => 'top',
+      'bottom' || 'bottoms' => 'bottom',
+      'outerwear' => 'outerwear',
+      'accessory' || 'accessories' => 'accessory',
+      'shoe' || 'shoes' => 'shoe',
+      _ => category.trim().toLowerCase(),
+    };
+
+String outfitCategoryLabel(String category) =>
+    switch (outfitCategoryKey(category)) {
+      'top' => 'Tops',
+      'bottom' => 'Bottoms',
+      'outerwear' => 'Outerwear',
+      'accessory' => 'Accessories',
+      'shoe' => 'Shoes',
+      _ => category,
+    };
+
 /// The garment icon the look detail strip draws for a category.
-String iconForCategory(String category) => switch (category) {
-  'Tops' => 'top',
-  'Bottoms' => 'bottom',
-  'Shoes' => 'shoes',
-  _ => 'accessory',
-};
+String iconForCategory(String category) =>
+    switch (outfitCategoryKey(category)) {
+      'top' => 'top',
+      'bottom' => 'bottom',
+      'shoe' => 'shoes',
+      _ => 'accessory',
+    };

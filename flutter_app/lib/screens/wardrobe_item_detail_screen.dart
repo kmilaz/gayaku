@@ -36,7 +36,6 @@ class _WardrobeItemDetailScreenState extends State<WardrobeItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final textTheme = Theme.of(context).textTheme;
     final catalog = widget.catalog ?? wardrobeItems.value;
     final matches = outfitFor(_item, catalog);
     final uses = [

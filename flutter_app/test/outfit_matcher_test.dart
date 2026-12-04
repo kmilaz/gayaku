@@ -570,6 +570,205 @@ void main() {
     }
   });
 
+  testWidgets('pre-filled item is locked in every wardrobe category', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const items = [
+      _top,
+      _bottoms,
+      WardrobeItem(
+        id: 'test-coat',
+        name: 'Jaket',
+        category: 'Outerwear',
+        occasions: ['Formal'],
+        imagePath: '',
+      ),
+      WardrobeItem(
+        id: 'test-shoes',
+        name: 'Sepatu',
+        category: 'Shoes',
+        occasions: ['Formal'],
+        imagePath: '',
+      ),
+      WardrobeItem(
+        id: 'test-watch',
+        name: 'Jam Tangan',
+        category: 'Accessories',
+        occasions: ['Formal'],
+        imagePath: '',
+      ),
+    ];
+
+    for (final item in items) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OutfitBuilderScreen(
+            key: ValueKey(item.id),
+            initialItem: item,
+            catalog: items,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final resultSlot = find.byKey(ValueKey('result-${item.category}'));
+      expect(
+        find.descendant(of: resultSlot, matching: find.text(item.name)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: resultSlot,
+          matching: find.byIcon(Icons.lock_outline),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: resultSlot,
+          matching: find.byTooltip('Hapus dari kombinasi'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: resultSlot,
+          matching: find.byTooltip('Refresh ${item.category}'),
+        ),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        item.occasions.isEmpty ? 'Kasual' : item.occasions.first,
+      );
+    }
+  });
+
+  testWidgets('a bottom opened from detail gets an unlocked complete look', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final initialItem = wardrobeFixture.firstWhere(
+      (item) => item.category == 'Bottoms',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OutfitBuilderScreen(
+          initialItem: initialItem,
+          catalog: wardrobeFixture,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final topSlot = find.byKey(const ValueKey('result-Tops'));
+    final bottomSlot = find.byKey(const ValueKey('result-Bottoms'));
+    expect(
+      find.descendant(of: topSlot, matching: find.text('Belum dibuat')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: bottomSlot, matching: find.text(initialItem.name)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: bottomSlot,
+        matching: find.byIcon(Icons.lock_outline),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: topSlot, matching: find.byIcon(Icons.lock_outline)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: topSlot, matching: find.byTooltip('Refresh Tops')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: topSlot,
+        matching: find.byTooltip('Hapus dari kombinasi'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Simpan Kombinasi'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('recommendations keep a locked item and reject poor matches', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    const lockedAccessory = WardrobeItem(
+      id: 'locked-watch',
+      name: 'Jam Formal',
+      category: 'Accessories',
+      color: Color(0xFFCCFF00),
+      formality: 5,
+      occasions: ['Formal'],
+      imagePath: '',
+    );
+    const catalog = [_top, _bottoms, lockedAccessory];
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: OutfitBuilderScreen(
+          initialItem: lockedAccessory,
+          catalog: catalog,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('recommendation-top')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kaos').last);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider), const Offset(300, 0));
+    await tester.pumpAndSettle();
+    final threshold = tester.widget<Slider>(find.byType(Slider)).value;
+    expect(threshold, 0.95);
+    expect(
+      pairScore(lockedAccessory, _bottoms, occasion: 'Formal'),
+      lessThan(threshold),
+    );
+    await tester.tap(find.text('Buat Kombinasi'));
+    await tester.pumpAndSettle();
+
+    final accessorySlot = find.byKey(const ValueKey('result-Accessories'));
+    expect(
+      find.descendant(of: accessorySlot, matching: find.text('Jam Formal')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('result-Bottoms')),
+        matching: find.text('Tidak ada item yg cocok'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('detail page lists the matched pieces', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -587,7 +786,14 @@ void main() {
     expect(expected, isNotEmpty);
     for (final match in expected) {
       expect(find.text(match.item.name), findsOneWidget);
+      for (final reason in match.reasons) {
+        expect(find.text(reason), findsNothing);
+      }
     }
     expect(find.textContaining('%'), findsNWidgets(expected.length));
+    expect(
+      find.textContaining('pilihan lain dengan skor lebih rendah'),
+      findsNothing,
+    );
   });
 }

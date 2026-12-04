@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../logic/outfit_matcher.dart';
 import '../models/wardrobe.dart';
+import 'outfit_builder_screen.dart';
 import '../services/wardrobe_service.dart';
 import '../state/outfit_store.dart';
 import '../state/wardrobe_store.dart';
@@ -13,9 +14,8 @@ import '../widgets/app_snackbar.dart';
 
 /// Detail of one wardrobe item plus the pieces it pairs with.
 ///
-/// The ranking comes from [outfitFor] (color harmony, formality, occasion);
-/// saving the suggestion writes a row through the outfit backend. Editing
-/// upserts the same id; deleting is refused while a combination still lists it.
+/// The ranking comes from [outfitFor] (color harmony, formality, occasion).
+/// Editing upserts the same id; deleting is refused while a combination lists it.
 class WardrobeItemDetailScreen extends StatefulWidget {
   const WardrobeItemDetailScreen({super.key, required this.item, this.catalog});
 
@@ -36,11 +36,8 @@ class _WardrobeItemDetailScreenState extends State<WardrobeItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final textTheme = Theme.of(context).textTheme;
     final catalog = widget.catalog ?? wardrobeItems.value;
     final matches = outfitFor(_item, catalog);
-    final alternatives =
-        recommendMatches(_item, catalog).length - matches.length;
     final uses = [
       for (final outfit in savedOutfits.value)
         if (outfit.itemIds.contains(_item.id)) outfit,
@@ -59,31 +56,20 @@ class _WardrobeItemDetailScreenState extends State<WardrobeItemDetailScreen> {
               _Hero(item: _item),
               const SizedBox(height: 16),
               _AttributeRow(item: _item, uses: uses),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               _SectionTitle(
                 title: 'Cocok Dipadukan Dengan',
                 subtitle: matches.isEmpty
                     ? 'Belum ada item lain di lemarimu.'
                     : 'Diurutkan dari harmoni warna, formalitas, dan acara.',
               ),
-              const SizedBox(height: 16),
-              for (final match in matches) ...[
-                _MatchCard(match: match),
-                const SizedBox(height: 12),
+              const SizedBox(height: 12),
+              for (var index = 0; index < matches.length; index++) ...[
+                _MatchCard(match: matches[index]),
+                if (index < matches.length - 1) const SizedBox(height: 12),
               ],
-              if (alternatives > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '+$alternatives pilihan lain dengan skor lebih rendah',
-                    style: textTheme.labelMedium!.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: palette.inkMuted,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 20),
-              _CombineButton(item: _item, matches: matches),
+              const SizedBox(height: 24),
+              _CombineButton(item: _item, catalog: widget.catalog),
             ],
           ),
         ),
@@ -527,7 +513,7 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-/// One recommended partner: thumbnail, name, reason chips, score badge.
+/// One recommended partner: thumbnail, name, category, and score badge.
 class _MatchCard extends StatelessWidget {
   const _MatchCard({required this.match});
 
@@ -545,6 +531,7 @@ class _MatchCard extends StatelessWidget {
         borderRadius: AppRadius.panel,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           ClipRRect(
             borderRadius: AppRadius.field,
@@ -567,7 +554,7 @@ class _MatchCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.bodyMedium!.copyWith(
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     color: palette.ink,
                   ),
                 ),
@@ -580,31 +567,6 @@ class _MatchCard extends StatelessWidget {
                     fontWeight: FontWeight.w400,
                     color: palette.inkMuted,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final reason in match.reasons)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.accentTint,
-                          borderRadius: AppRadius.chip,
-                        ),
-                        child: Text(
-                          reason,
-                          style: textTheme.labelMedium!.copyWith(
-                            fontWeight: FontWeight.w400,
-                            color: palette.ink,
-                          ),
-                        ),
-                      ),
-                  ],
                 ),
               ],
             ),
@@ -631,78 +593,10 @@ class _MatchCard extends StatelessWidget {
 }
 
 class _CombineButton extends StatelessWidget {
-  const _CombineButton({required this.item, required this.matches});
+  const _CombineButton({required this.item, required this.catalog});
 
   final WardrobeItem item;
-  final List<MatchSuggestion> matches;
-
-  /// Stores the base item plus its recommended partners as a saved combination.
-  Future<void> _save(BuildContext context) async {
-    // Same rules as the outfit builder: overall score must meet the threshold
-    // and the name is asked for, not auto-generated.
-    final outfit = [item, ...matches.map((m) => m.item)];
-    final score = outfitScore(outfit);
-    const threshold = 0.6;
-    if (matches.isEmpty) {
-      showNote(context, 'Belum ada item untuk dikombinasikan');
-      return;
-    }
-    final hasTop = outfit.any((i) => i.category == 'Tops');
-    final hasBottom = outfit.any((i) => i.category == 'Bottoms');
-    if (!hasTop || !hasBottom) {
-      showNote(
-        context,
-        'Pastikan atasan (Tops) dan bawahan (Bottoms) terisi sebelum menyimpan',
-      );
-      return;
-    }
-    if (score < threshold) {
-      showNote(context, 'Skor kombinasi belum memenuhi batas minimum');
-      return;
-    }
-    var enteredName = 'Kombinasi ${item.name}';
-    final chosenName = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Nama Kombinasi'),
-        content: TextFormField(
-          initialValue: enteredName,
-          autofocus: true,
-          onChanged: (value) => enteredName = value,
-          decoration: const InputDecoration(
-            hintText: 'Nama kombinasi, mis. Kuliah Senin',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(enteredName),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-    if (chosenName == null) return;
-    final name = chosenName.trim();
-    try {
-      await saveOutfit(
-        SavedOutfit(
-          id: newOutfitId(),
-          name: name.isEmpty ? 'Kombinasi ${item.name}' : name,
-          itemIds: outfit.map((i) => i.id).toList(),
-          threshold: threshold,
-        ),
-      );
-      if (context.mounted) {
-        showSuccessSnackBar(context, 'Kombinasi tersimpan di tab Kombinasi');
-      }
-    } on OutfitException catch (e) {
-      if (context.mounted) showNote(context, e.message);
-    }
-  }
+  final List<WardrobeItem>? catalog;
 
   @override
   Widget build(BuildContext context) {
@@ -711,10 +605,14 @@ class _CombineButton extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
-        onPressed: () => _save(context),
-        icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                OutfitBuilderScreen(initialItem: item, catalog: catalog),
+          ),
+        ),
         label: Text(
-          'Simpan Kombinasi',
+          'Buat Kombinasi',
           style: textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w600),
         ),
         style: FilledButton.styleFrom(

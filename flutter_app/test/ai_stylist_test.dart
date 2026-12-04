@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_app/models/wardrobe.dart';
 import 'package:flutter_app/screens/ai_stylist_chat_screen.dart';
 import 'package:flutter_app/screens/home_screen.dart';
+import 'package:flutter_app/screens/outfit_builder_screen.dart';
 import 'package:flutter_app/services/ai_stylist_service.dart';
+import 'package:flutter_app/state/outfit_store.dart';
 import 'package:flutter_app/state/wardrobe_store.dart';
 
 void main() {
@@ -487,6 +489,170 @@ void main() {
         await service.deleteChatSession('sess-17', userId: 'user-a');
         expect((await service.loadChatSessions(userId: 'user-a')).length, 14);
         expect((await service.loadChatSessions(userId: 'user-b')).length, 1);
+      },
+    );
+  });
+
+  group('AI Stylist Bug Fixes Regression', () {
+    test('match scores stay realistic (never 100%) even with stacked bonuses or Gemini 100', () async {
+      final wardrobe = [
+        const WardrobeItem(
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Kemeja Putih',
+          category: 'Tops',
+          imagePath: '',
+          colorName: 'Putih',
+          color: Colors.white,
+          formality: 4,
+          occasions: ['Smart-Casual', 'Formal'],
+        ),
+        const WardrobeItem(
+          id: '22222222-2222-4222-8222-222222222222',
+          name: 'Celana Chino Hitam',
+          category: 'Bottoms',
+          imagePath: '',
+          colorName: 'Hitam',
+          color: Colors.black,
+          formality: 4,
+          occasions: ['Smart-Casual', 'Formal'],
+        ),
+      ];
+
+      const localService = AiStylistService();
+      final localResponse = await localService.recommend(
+        query: 'Wisuda warna putih netral dari baju terbaruku',
+        wardrobe: wardrobe,
+      );
+      expect(localResponse.options, isNotEmpty);
+      expect(localResponse.options.first.matchScore, lessThanOrEqualTo(94));
+
+      final geminiService = AiStylistService(
+        apiKey: 'test-key',
+        geminiCaller:
+            ({required apiKey, required model, required prompt}) async => '''
+{
+  "message": "Rekomendasi terbaik!",
+  "wardrobe_combinations": [
+    {
+      "title": "Opsi 1: Paduan Rapi",
+      "item_ids": [
+        "11111111-1111-4111-8111-111111111111",
+        "22222222-2222-4222-8222-222222222222"
+      ],
+      "match_score": 100,
+      "styling_reason": "Sangat serasi."
+    }
+  ]
+}
+''',
+      );
+      final geminiResponse = await geminiService.recommend(
+        query: 'Wisuda',
+        wardrobe: wardrobe,
+      );
+      expect(geminiResponse.options.first.matchScore, lessThanOrEqualTo(94));
+    });
+
+    testWidgets(
+      'OutfitBuilderScreen safely opens legacy AI-saved outfit with threshold 1.0 without Slider crash',
+      (WidgetTester tester) async {
+        final catalog = [
+          const WardrobeItem(
+            id: '11111111-1111-4111-8111-111111111111',
+            name: 'Kemeja Putih',
+            category: 'Tops',
+            imagePath: '',
+            colorName: 'Putih',
+            color: Colors.white,
+            formality: 4,
+          ),
+          const WardrobeItem(
+            id: '22222222-2222-4222-8222-222222222222',
+            name: 'Celana Hitam',
+            category: 'Bottoms',
+            imagePath: '',
+            colorName: 'Hitam',
+            color: Colors.black,
+            formality: 4,
+          ),
+        ];
+
+        final legacyOutfit = SavedOutfit(
+          id: '33333333-3333-4333-8333-333333333333',
+          name: 'Opsi 2: Paduan Kasual Rapi',
+          itemIds: [
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
+          ],
+          threshold: 1.0,
+          favorite: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: OutfitBuilderScreen(existing: legacyOutfit, catalog: catalog),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final slider = tester.widget<Slider>(find.byType(Slider));
+        expect(slider.value, inInclusiveRange(0.50, 0.95));
+      },
+    );
+
+    testWidgets(
+      'Saving AI Stylist recommendation uses 0.80 default threshold and preserves all item IDs',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        savedOutfits.value = const [];
+        wardrobeItems.value = [
+          const WardrobeItem(
+            id: '11111111-1111-4111-8111-111111111111',
+            name: 'Kemeja Putih',
+            category: 'Tops',
+            imagePath: '',
+            colorName: 'Putih',
+            color: Colors.white,
+            formality: 4,
+          ),
+          const WardrobeItem(
+            id: '22222222-2222-4222-8222-222222222222',
+            name: 'Celana Chino Hitam',
+            category: 'Bottoms',
+            imagePath: '',
+            colorName: 'Hitam',
+            color: Colors.black,
+            formality: 4,
+          ),
+          const WardrobeItem(
+            id: '44444444-4444-4444-8444-444444444444',
+            name: 'Sepatu Loafers',
+            category: 'Shoes',
+            imagePath: '',
+            colorName: 'Cokelat',
+            color: Color(0xFF8B4513),
+            formality: 4,
+          ),
+        ];
+
+        tester.view.physicalSize = const Size(640, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(const MaterialApp(home: AiStylistChatScreen()));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'Wisuda teman');
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Simpan ke Favorit').first);
+        await tester.pumpAndSettle();
+
+        expect(savedOutfits.value, isNotEmpty);
+        expect(savedOutfits.value.first.threshold, 0.80);
+        expect(savedOutfits.value.first.itemIds.length, 3);
       },
     );
   });

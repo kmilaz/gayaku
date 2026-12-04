@@ -969,24 +969,55 @@ class _SavedOutfitCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              for (final item in items) ...[
-                ClipRRect(
-                  borderRadius: AppRadius.chip,
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: PlaceholderImage(
-                      imagePath: item.imagePath,
-                      icon: Icons.checkroom_outlined,
+          if (items.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: palette.sheet,
+                borderRadius: AppRadius.chip,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.auto_awesome_outlined,
+                    size: 16,
+                    color: palette.inkMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    isIndonesian
+                        ? 'Inspirasi gaya AI Stylist'
+                        : 'AI Stylist look inspiration',
+                    style: textTheme.labelMedium!.copyWith(
+                      color: palette.inkMuted,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
+                ],
+              ),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final item in items) ...[
+                    ClipRRect(
+                      borderRadius: AppRadius.chip,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: PlaceholderImage(
+                          imagePath: item.imagePath,
+                          icon: Icons.checkroom_outlined,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
           const SizedBox(height: 12),
           Row(
             children: [

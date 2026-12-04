@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_app/models/wardrobe.dart';
+import 'package:flutter_app/screens/outfit_builder_screen.dart';
 import 'package:flutter_app/screens/wardrobe_item_detail_screen.dart';
 import 'package:flutter_app/state/outfit_store.dart';
 import 'package:flutter_app/state/wardrobe_store.dart';
@@ -102,7 +103,7 @@ void main() {
     expect(find.textContaining('Masih dipakai di 1 kombinasi'), findsOneWidget);
   });
 
-  testWidgets('combining from the detail page asks for a name and saves', (
+  testWidgets('combining from detail opens a builder with its item locked', (
     tester,
   ) async {
     const bottom = WardrobeItem(
@@ -121,29 +122,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Simpan Kombinasi'));
+    await tester.ensureVisible(find.text('Buat Kombinasi'));
     await tester.pump();
-    await tester.tap(find.text('Simpan Kombinasi'));
-    // The name field's cursor blinks forever, so pumpAndSettle would hang.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Nama Kombinasi'), findsOneWidget);
+    await tester.tap(find.text('Buat Kombinasi'));
+    await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), 'Kuliah Senin');
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await settleRealAsync();
-    });
-
-    final saved = savedOutfits.value.single;
-    expect(saved.name, 'Kuliah Senin');
-    expect(saved.threshold, 0.6);
-    expect(saved.itemIds, containsAll(['item-1', 'item-2']));
+    expect(find.byType(OutfitBuilderScreen), findsOneWidget);
+    final topResult = find.byKey(const ValueKey('result-Tops'));
+    expect(
+      find.descendant(of: topResult, matching: find.text(item.name)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: topResult, matching: find.byIcon(Icons.lock_outline)),
+      findsOneWidget,
+    );
+    expect(find.text('Nama Kombinasi'), findsNothing);
+    expect(savedOutfits.value, isEmpty);
   });
 
-  testWidgets('combining without a bottom piece is refused', (tester) async {
+  testWidgets('combining a shoe opens the builder without saving', (
+    tester,
+  ) async {
     const shoes = WardrobeItem(
       id: 'item-3',
       name: 'Sneakers Putih',
@@ -153,20 +153,31 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: WardrobeItemDetailScreen(
-          item: item,
+          item: shoes,
           catalog: const [item, shoes],
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Simpan Kombinasi'));
+    await tester.ensureVisible(find.text('Buat Kombinasi'));
     await tester.pump();
-    await tester.tap(find.text('Simpan Kombinasi'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Buat Kombinasi'));
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('Tops'), findsWidgets);
+    expect(find.byType(OutfitBuilderScreen), findsOneWidget);
+    final shoeResult = find.byKey(const ValueKey('result-Shoes'));
+    expect(
+      find.descendant(of: shoeResult, matching: find.text(shoes.name)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: shoeResult,
+        matching: find.byIcon(Icons.lock_outline),
+      ),
+      findsOneWidget,
+    );
     expect(savedOutfits.value, isEmpty);
   });
 

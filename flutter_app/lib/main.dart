@@ -27,7 +27,44 @@ const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-bool _handlingPasswordRecovery = false;
+/// True from the moment a recovery link hands this device a session until the
+/// new-password screen closes. While it is set, the startup sync stays off: the
+/// session a reset link carries is not a normal sign-in here.
+bool _recoveringPassword = false;
+bool _recoveryScreenOpen = false;
+bool _recoveryPushScheduled = false;
+
+/// Opens the new-password screen once, as soon as a Navigator exists.
+///
+/// A cold start from the reset link can deliver the auth event before the
+/// first frame, so the push waits for one frame instead of being dropped.
+void _openUpdatePasswordScreen() {
+  if (!_recoveringPassword || _recoveryScreenOpen) return;
+
+  final nav = navigatorKey.currentState;
+  if (nav == null) {
+    if (_recoveryPushScheduled) return;
+    _recoveryPushScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _recoveryPushScheduled = false;
+      _openUpdatePasswordScreen();
+    });
+    return;
+  }
+
+  _recoveryScreenOpen = true;
+  nav
+      .pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const UpdatePasswordScreen()),
+        (route) => false,
+      )
+      .whenComplete(() {
+        // Saving or backing out both end the recovery, so nothing can reopen
+        // the screen from a later rebuild.
+        _recoveryScreenOpen = false;
+        _recoveringPassword = false;
+      });
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,6 +89,9 @@ Future<void> main() async {
       useWardrobeService(SupabaseWardrobeService(client));
       useOutfitService(SupabaseOutfitService(client));
       usePlannerService(SupabasePlannerService(client));
+      // Listened to from here, before the first frame: a reset link can deliver
+      // its event while the app is still starting.
+      followAuthChanges(client);
     } catch (error, stack) {
       debugPrint('Supabase initialization failed; using demo services: $error');
       debugPrint('$stack');
@@ -72,54 +112,58 @@ Future<void> main() async {
 
   runApp(GayakuApp(hasSeenOnboarding: hasSeenOnboarding));
 
-  if (client != null) followAuthChanges(client);
-
   // Supabase is the shared wardrobe and SQLite is the offline copy. Fired after
   // the first frame, not awaited: the token refresh retries with backoff, so a
   // slow or dead network used to hold the splash screen for over a minute. The
   // notifier fills in when the rows arrive.
-  unawaited(loadWardrobeFromBackend());
-  unawaited(loadOutfitsFromBackend());
-  unawaited(loadPlannerFromBackend());
+  if (!_recoveringPassword) {
+    unawaited(loadWardrobeFromBackend());
+    unawaited(loadOutfitsFromBackend());
+    unawaited(loadPlannerFromBackend());
+  }
 }
 
 /// Keeps the local cache in step with whoever is signed in. The file is per
 /// account, so a sign-in opens that account's file and pulls its rows, and a
 /// sign-out closes it — previously one shared `wardrobe.db` meant the next
 /// person saw the previous account's garments until a sync happened to succeed.
+///
+/// Also the single place a reset link is handled: it opens the new-password
+/// screen instead of the wardrobe.
 void followAuthChanges(SupabaseClient client) {
   client.auth.onAuthStateChange.listen((state) async {
     if (state.event == AuthChangeEvent.passwordRecovery) {
-      _handlingPasswordRecovery = true;
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(
-          // Ganti dengan nama widget halaman ubah password di lib/screens/ kamu
-          builder: (_) => const UpdatePasswordScreen(),
-        ),
-      );
+      _recoveringPassword = true;
+      _openUpdatePasswordScreen();
       return;
     }
+
     if (state.event == AuthChangeEvent.signedOut) {
-      _handlingPasswordRecovery = false;
+      _recoveringPassword = false;
       await closeWardrobeStore();
       return;
     }
+
     if (state.event != AuthChangeEvent.signedIn &&
         state.event != AuthChangeEvent.initialSession) {
       return;
     }
+
     final id = state.session?.user.id;
     if (id == null) return;
+
     await initWardrobeStore(userId: id);
+
+    // A recovery link signs the user in too, and its wardrobe is not this
+    // device's to pull: stop here and show the password form.
+    if (_recoveringPassword) {
+      _openUpdatePasswordScreen();
+      return;
+    }
+
     await loadWardrobeFromBackend();
     await loadOutfitsFromBackend();
     await loadPlannerFromBackend();
-    if (_handlingPasswordRecovery && state.event == AuthChangeEvent.signedIn) {
-      _handlingPasswordRecovery = false;
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => const UpdatePasswordScreen()),
-      );
-    }
   });
 }
 

@@ -55,6 +55,10 @@ const wholeBodyTypes = {'Gaun'};
 /// The slot the matcher pairs on: the Category, except for a one-piece garment.
 const wholeBodySlot = 'Whole';
 
+/// Chip label for an occasion tag: `Smart-Casual` reads as `Smart Casual`.
+String occasionLabel(String occasion) =>
+    occasion == 'Smart-Casual' ? 'Smart Casual' : occasion;
+
 String slotOf(WardrobeItem item) =>
     wholeBodyTypes.contains(item.subcategory) ? wholeBodySlot : item.category;
 

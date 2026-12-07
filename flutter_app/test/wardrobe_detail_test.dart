@@ -48,6 +48,42 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('editing a garment saves the formality and occasions', (
+    tester,
+  ) async {
+    await pumpDetail(tester);
+    expect(find.text('Sport'), findsNothing);
+
+    await tester.tap(find.byTooltip('Edit baju'));
+    await tester.pumpAndSettle();
+
+    // Dragging past the end of a 1..5 slider snaps to 5.
+    await tester.ensureVisible(find.byType(Slider));
+    await tester.pump();
+    await tester.drag(find.byType(Slider), const Offset(400, 0));
+    await tester.pump();
+
+    await tester.ensureVisible(find.text('Sport'));
+    await tester.pump();
+    await tester.tap(find.text('Sport'));
+    await tester.pump();
+
+    // The save writes through SQLite, which needs the real clock.
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Simpan Perubahan'));
+      await tester.pumpAndSettle();
+      await settleRealAsync();
+    });
+
+    final saved = wardrobeItems.value.single;
+    expect(saved.formality, 5);
+    expect(saved.occasions, ['Sport']);
+
+    // The page the user lands on shows the occasion it just gained.
+    await tester.pumpAndSettle();
+    expect(find.text('Sport'), findsWidgets);
+  });
+
   testWidgets('editing a garment saves the new name', (tester) async {
     await pumpDetail(tester);
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../logic/outfit_matcher.dart';
+import '../logic/rule_based_recommender.dart';
 import '../models/wardrobe.dart';
 import '../services/wardrobe_service.dart';
 import '../state/outfit_store.dart';
@@ -216,10 +217,17 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-/// Name, brand and category of one garment. Pops the edited copy.
+/// Name, brand, category, formality and occasions of one garment. Pops the
+/// edited copy.
 ///
 /// Shared: the detail page edits one item with it, and the catalog's selection
 /// mode reuses it for a single selected tile.
+///
+/// Formality and occasions are user decisions, not pixels: the scanner seeds
+/// them from the garment type, and two items of one type can sit far apart on
+/// the scale (a sandal and an oxford are both `Alas_Kaki`). Leaving every
+/// occasion unselected is allowed; the score then leans on colour and
+/// formality alone.
 class WardrobeEditSheet extends StatefulWidget {
   const WardrobeEditSheet({super.key, required this.item});
 
@@ -237,6 +245,13 @@ class _WardrobeEditSheetState extends State<WardrobeEditSheet> {
     text: widget.item.brand,
   );
   late String _category = widget.item.category;
+
+  /// Seeded from the item, so a scan's type default survives until the user
+  /// changes it. A wardrobe of one number per type cannot be right: a sandal
+  /// and an oxford are both `Alas_Kaki`, and formality is what the matcher
+  /// weighs against the target of the requested occasion.
+  late int _formality = widget.item.formality;
+  late final Set<String> _occasions = {...widget.item.occasions};
 
   @override
   void dispose() {
@@ -256,67 +271,128 @@ class _WardrobeEditSheetState extends State<WardrobeEditSheet> {
         20,
         20 + MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Edit baju',
-            style: textTheme.titleLarge!.copyWith(
-              fontWeight: FontWeight.w700,
-              color: palette.ink,
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nama'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _brand,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Brand (opsional)'),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Kategori',
-            style: textTheme.labelLarge!.copyWith(
-              fontWeight: FontWeight.w500,
-              color: palette.inkMuted,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final slot in wardrobeSlots)
-                ChoiceChip(
-                  label: Text(slot),
-                  selected: _category == slot,
-                  onSelected: (_) => setState(() => _category = slot),
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: palette.action,
-                foregroundColor: palette.onAction,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: AppRadius.panel,
-                ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Edit baju',
+              style: textTheme.titleLarge!.copyWith(
+                fontWeight: FontWeight.w700,
+                color: palette.ink,
               ),
-              child: const Text('Simpan Perubahan'),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nama'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _brand,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Brand (opsional)'),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Kategori',
+              style: textTheme.labelLarge!.copyWith(
+                fontWeight: FontWeight.w500,
+                color: palette.inkMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final slot in wardrobeSlots)
+                  ChoiceChip(
+                    label: Text(slot),
+                    selected: _category == slot,
+                    onSelected: (_) => setState(() => _category = slot),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text(
+                  'Formalitas',
+                  style: textTheme.labelLarge!.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: palette.inkMuted,
+                  ),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _formality.toDouble(),
+                    min: 1,
+                    max: 5,
+                    divisions: 4,
+                    label: '$_formality',
+                    activeColor: palette.actionInk,
+                    inactiveColor: palette.accentTint,
+                    onChanged: (value) =>
+                        setState(() => _formality = value.round()),
+                  ),
+                ),
+                Text(
+                  '$_formality/5',
+                  style: textTheme.labelLarge!.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: palette.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Acara',
+              style: textTheme.labelLarge!.copyWith(
+                fontWeight: FontWeight.w500,
+                color: palette.inkMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final occasion in RuleBasedRecommender.occasions)
+                  FilterChip(
+                    label: Text(occasionLabel(occasion)),
+                    selected: _occasions.contains(occasion),
+                    onSelected: (selected) => setState(() {
+                      if (selected) {
+                        _occasions.add(occasion);
+                      } else {
+                        _occasions.remove(occasion);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: palette.action,
+                  foregroundColor: palette.onAction,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadius.panel,
+                  ),
+                ),
+                child: const Text('Simpan Perubahan'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -332,6 +408,11 @@ class _WardrobeEditSheetState extends State<WardrobeEditSheet> {
         name: name,
         brand: _brand.text.trim(),
         category: _category,
+        formality: _formality,
+        occasions: [
+          for (final occasion in RuleBasedRecommender.occasions)
+            if (_occasions.contains(occasion)) occasion,
+        ],
       ),
     );
   }

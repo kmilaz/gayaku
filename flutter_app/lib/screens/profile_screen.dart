@@ -538,9 +538,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // --- MODAL FORM INPUT PASSWORD BARU ---
+ // --- MODAL FORM INPUT PASSWORD BARU ---
   void _showChangePasswordBottomSheet(AppPalette palette) {
     final TextEditingController passwordController = TextEditingController();
+    String? errorMessage;
 
     showModalBottomSheet(
       context: context,
@@ -560,7 +561,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             final isPasswordValid =
                 hasMinLength && hasUppercase && hasLowercase && hasDigit;
 
-            return Padding(
+            return SingleChildScrollView(
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
@@ -583,7 +584,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   TextField(
                     controller: passwordController,
                     obscureText: true,
-                    onChanged: (_) => setSheetState(() {}),
+                    onChanged: (_) => setSheetState(() {
+                      errorMessage = null;
+                    }),
                     decoration: InputDecoration(
                       hintText: 'Masukkan password baru',
                       filled: true,
@@ -620,6 +623,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     'Mengandung minimal 1 angka (0-9)',
                     palette,
                   ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.red.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        errorMessage!,
+                        style: TextStyle(
+                          color: Colors.red.shade200,
+                          fontSize: 12.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   SizedBox(
                     width: double.infinity,
@@ -636,9 +665,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onPressed: () async {
                         final newPassword = passwordController.text.trim();
                         if (!isPasswordValid) {
-                          _showSnackBar(
-                            'Password harus minimal 8 karakter, ada huruf besar, huruf kecil, dan angka.',
-                          );
+                          setSheetState(() {
+                            errorMessage =
+                                'Password harus minimal 8 karakter, ada huruf besar, huruf kecil, dan angka.';
+                          });
                           return;
                         }
                         try {
@@ -651,7 +681,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           );
                         } catch (e) {
                           if (!modalContext.mounted) return;
-                          _showSnackBar('Gagal memperbarui kata sandi: $e');
+                          setSheetState(() {
+                            errorMessage = 'Gagal memperbarui kata sandi: $e';
+                          });
                         }
                       },
                       child: const Text(

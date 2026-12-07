@@ -27,7 +27,48 @@ const _supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
-bool _handlingPasswordRecovery = false;
+final ValueNotifier<bool> passwordRecoveryNotifier = ValueNotifier<bool>(false);
+bool _recoveryScreenOpen = false;
+bool _scheduledRecoveryPush = false;
+
+/// Membuka halaman password baru sekali saja setelah Navigator siap.
+void _openUpdatePasswordScreen() {
+  if (!passwordRecoveryNotifier.value || _recoveryScreenOpen) return;
+
+  final nav = navigatorKey.currentState;
+  if (nav == null) {
+    if (_scheduledRecoveryPush) return;
+    _scheduledRecoveryPush = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduledRecoveryPush = false;
+      _openUpdatePasswordScreen();
+    });
+    return;
+  }
+
+  _scheduledRecoveryPush = false;
+  _recoveryScreenOpen = true;
+  nav
+      .pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const UpdatePasswordScreen()),
+        (route) => false,
+      )
+      .whenComplete(() {
+        _recoveryScreenOpen = false;
+      });
+}
+
+/// Dipasang sedini mungkin (tepat setelah Supabase.initialize), khusus untuk
+/// event reset password, supaya tidak terlewat.
+void listenForPasswordRecovery(SupabaseClient client) {
+  client.auth.onAuthStateChange.listen((state) {
+    debugPrint('AUTH EVENT: ${state.event}');
+    if (state.event == AuthChangeEvent.passwordRecovery) {
+      passwordRecoveryNotifier.value = true;
+      _openUpdatePasswordScreen();
+    }
+  });
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,9 +76,6 @@ Future<void> main() async {
   // different face at runtime.
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  // Supabase first: the cache file is per account, so the store needs to know
-  // who is signed in before it opens anything. A restored session answers that
-  // without a network round trip.
   SupabaseClient? client;
   if (_supabaseUrl.isNotEmpty && _supabaseKey.isNotEmpty) {
     try {
@@ -46,6 +84,7 @@ Future<void> main() async {
         publishableKey: _supabaseKey,
       );
       client = Supabase.instance.client;
+      listenForPasswordRecovery(client);
 
       debugPrint('Supabase user at startup: ${client.auth.currentUser?.id}');
       useAuthService(SupabaseAuthService(client));
@@ -58,8 +97,6 @@ Future<void> main() async {
     }
   }
 
-  // The wardrobe is a database, not a constant: read it before the first frame
-  // so the home and wardrobe screens never flash an empty catalog.
   await initWardrobeStore(userId: client?.auth.currentUser?.id);
 
   bool hasSeenOnboarding = true;
@@ -74,52 +111,46 @@ Future<void> main() async {
 
   if (client != null) followAuthChanges(client);
 
-  // Supabase is the shared wardrobe and SQLite is the offline copy. Fired after
-  // the first frame, not awaited: the token refresh retries with backoff, so a
-  // slow or dead network used to hold the splash screen for over a minute. The
-  // notifier fills in when the rows arrive.
-  unawaited(loadWardrobeFromBackend());
-  unawaited(loadOutfitsFromBackend());
-  unawaited(loadPlannerFromBackend());
+  if (!passwordRecoveryNotifier.value) {
+    unawaited(loadWardrobeFromBackend());
+    unawaited(loadOutfitsFromBackend());
+    unawaited(loadPlannerFromBackend());
+  }
 }
 
-/// Keeps the local cache in step with whoever is signed in. The file is per
-/// account, so a sign-in opens that account's file and pulls its rows, and a
-/// sign-out closes it — previously one shared `wardrobe.db` meant the next
-/// person saw the previous account's garments until a sync happened to succeed.
 void followAuthChanges(SupabaseClient client) {
   client.auth.onAuthStateChange.listen((state) async {
     if (state.event == AuthChangeEvent.passwordRecovery) {
-      _handlingPasswordRecovery = true;
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(
-          // Ganti dengan nama widget halaman ubah password di lib/screens/ kamu
-          builder: (_) => const UpdatePasswordScreen(),
-        ),
-      );
+      passwordRecoveryNotifier.value = true;
+      _openUpdatePasswordScreen();
       return;
     }
+
     if (state.event == AuthChangeEvent.signedOut) {
-      _handlingPasswordRecovery = false;
+      passwordRecoveryNotifier.value = false;
+      _recoveryScreenOpen = false;
       await closeWardrobeStore();
       return;
     }
+
     if (state.event != AuthChangeEvent.signedIn &&
         state.event != AuthChangeEvent.initialSession) {
       return;
     }
+
     final id = state.session?.user.id;
     if (id == null) return;
+
     await initWardrobeStore(userId: id);
+
+    if (passwordRecoveryNotifier.value) {
+      _openUpdatePasswordScreen();
+      return;
+    }
+
     await loadWardrobeFromBackend();
     await loadOutfitsFromBackend();
     await loadPlannerFromBackend();
-    if (_handlingPasswordRecovery && state.event == AuthChangeEvent.signedIn) {
-      _handlingPasswordRecovery = false;
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => const UpdatePasswordScreen()),
-      );
-    }
   });
 }
 
@@ -136,20 +167,31 @@ class GayakuApp extends StatelessWidget {
         return ValueListenableBuilder<String>(
           valueListenable: globalLanguage,
           builder: (context, langCode, _) {
-            return MaterialApp(
-              navigatorKey: navigatorKey,
-              title: 'Gayaku',
-              theme: AppTheme.light,
-              darkTheme: AppTheme.dark,
-              themeMode: currentMode,
-              locale: Locale(langCode),
-              // A stored session still starts on its own: opening the app on the login
-              // form while the token is alive made every relaunch look like a logout.
-              home: authService.currentUser != null
-                  ? const NavShell()
-                  : (hasSeenOnboarding
-                        ? const LoginScreen()
-                        : const OnboardingScreen()),
+            return ValueListenableBuilder<bool>(
+              valueListenable: passwordRecoveryNotifier,
+              builder: (context, isRecovery, _) {
+                if (isRecovery) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _openUpdatePasswordScreen();
+                  });
+                }
+
+                return MaterialApp(
+                  navigatorKey: navigatorKey,
+                  title: 'Gayaku',
+                  theme: AppTheme.light,
+                  darkTheme: AppTheme.dark,
+                  themeMode: currentMode,
+                  locale: Locale(langCode),
+                  home: isRecovery
+                      ? const UpdatePasswordScreen()
+                      : (authService.currentUser != null
+                            ? const NavShell()
+                            : (hasSeenOnboarding
+                                  ? const LoginScreen()
+                                  : const OnboardingScreen())),
+                );
+              },
             );
           },
         );

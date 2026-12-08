@@ -837,9 +837,11 @@ class AiStylistService {
   }) {
     final imageUrl = (row['image_url'] ?? '').toString();
     final imagePath = (row['image_path'] ?? '').toString();
-    final resolvedImage = imageUrl.isNotEmpty
+    final resolvedImage = imageUrl.startsWith('http')
         ? imageUrl
-        : (imagePath.isNotEmpty ? imagePath : (fallbackImage ?? ''));
+        : ((fallbackImage != null && fallbackImage.isNotEmpty)
+              ? fallbackImage
+              : (imagePath.isNotEmpty ? imagePath : imageUrl));
 
     final rawOccasions = row['occasions'];
     final occasions = rawOccasions is List
@@ -1201,7 +1203,16 @@ Kembalikan HANYA JSON valid dengan struktur:
     required String defaultTag,
     required bool usedGemini,
   }) {
-    final score = ((entry['match_score'] as num?)?.toInt() ?? 85).clamp(50, 99);
+    final rawScoreNum = (entry['match_score'] as num?)?.toDouble();
+    final int parsedScore;
+    if (rawScoreNum == null) {
+      parsedScore = 85;
+    } else if (rawScoreNum > 0 && rawScoreNum <= 1.0) {
+      parsedScore = (rawScoreNum * 100).round();
+    } else {
+      parsedScore = rawScoreNum.round();
+    }
+    final score = parsedScore.clamp(50, 94);
     final tips = (entry['tips'] as List? ?? const [])
         .map((e) => e.toString())
         .where((e) => e.trim().isNotEmpty)
@@ -1301,8 +1312,10 @@ Kembalikan HANYA JSON valid dengan struktur:
         final bottomFormalityGap = (bottom.formality - intent.targetFormality)
             .abs();
         final avgFormalityGap = (topFormalityGap + bottomFormalityGap) / 2.0;
-        if (avgFormalityGap <= 1.0) {
-          score += 0.08;
+        if (avgFormalityGap <= 0.5) {
+          score += 0.04;
+        } else if (avgFormalityGap <= 1.0) {
+          score += 0.02;
         }
 
         if (intent.preferredColors.isNotEmpty) {
@@ -1313,22 +1326,19 @@ Kembalikan HANYA JSON valid dengan struktur:
             (c) => bottom.colorName.toLowerCase().contains(c.toLowerCase()),
           );
           if (topColorMatch || bottomColorMatch) {
-            score += 0.10;
+            score += 0.04;
           }
         }
 
         if (intent.preferredTone == 'netral' &&
             (isNeutral(top.color) || isNeutral(bottom.color))) {
-          score += 0.05;
+          score += 0.02;
         }
 
         if (intent.preferNewest &&
             (tops.indexOf(top) <= 1 || bottoms.indexOf(bottom) <= 1)) {
-          score += 0.12;
+          score += 0.03;
         }
-
-        final normalizedScore = (score.clamp(0.0, 1.0) * 100).round();
-        if (normalizedScore < 50) continue;
 
         final outfitItems = <WardrobeItem>[top, bottom];
 
@@ -1352,6 +1362,18 @@ Kembalikan HANYA JSON valid dengan struktur:
         } else if (accessories.isNotEmpty && outfitItems.length < 4) {
           outfitItems.add(accessories.first);
         }
+
+        // Blend base top-bottom score with overall multi-item outfit compatibility
+        // so scores stay realistic and varied (never pegged at 100%).
+        final wholeOutfitScore = outfitScore(
+          outfitItems,
+          occasion: intent.occasion ?? 'Kasual',
+        );
+        final blendedScore = wholeOutfitScore > 0
+            ? (score * 0.55) + (wholeOutfitScore * 0.45)
+            : score;
+        final normalizedScore = (blendedScore * 100).round().clamp(50, 94);
+        if (normalizedScore < 55) continue;
 
         final colorHarmony = harmonyOf(top.color, bottom.color);
         final reason = _generateStylingReason(

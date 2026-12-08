@@ -14,7 +14,12 @@ import '../widgets/note.dart';
 /// A live [outfitScore] meter plus a threshold slider for manual and
 /// recommendation-based outfit assembly.
 class OutfitBuilderScreen extends StatefulWidget {
-  const OutfitBuilderScreen({super.key, this.existing, this.catalog});
+  const OutfitBuilderScreen({
+    super.key,
+    this.existing,
+    this.catalog,
+    this.initialItem,
+  });
 
   /// Pass a saved outfit to edit it in place; null creates a new one.
   final SavedOutfit? existing;
@@ -23,6 +28,9 @@ class OutfitBuilderScreen extends StatefulWidget {
   /// case — follows [wardrobeItems].
   final List<WardrobeItem>? catalog;
 
+  /// Optional item to include in a new combination and keep fixed.
+  final WardrobeItem? initialItem;
+
   @override
   State<OutfitBuilderScreen> createState() => _OutfitBuilderScreenState();
 }
@@ -30,6 +38,7 @@ class OutfitBuilderScreen extends StatefulWidget {
 class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
   late final TextEditingController _name;
   late List<WardrobeItem> _picked;
+  final Set<String> _lockedIds = {};
   WardrobeItem? _anchorTop;
   WardrobeItem? _anchorBottom;
   bool _hasGenerated = false;
@@ -50,7 +59,23 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         .where((item) => item.category == 'Bottoms')
         .firstOrNull;
     _hasGenerated = existing != null;
-    _threshold = existing?.threshold ?? 0.6;
+    _threshold = (existing?.threshold ?? 0.6).clamp(0.50, 0.95);
+    final initialItem = widget.initialItem;
+    if (initialItem != null) {
+      _lockedIds.add(initialItem.id);
+      if (initialItem.occasions.isNotEmpty) {
+        _occasion = initialItem.occasions.first;
+      }
+      if (initialItem.category == 'Tops') {
+        _anchorTop = initialItem;
+      } else if (initialItem.category == 'Bottoms') {
+        _anchorBottom = initialItem;
+      }
+      if (!_picked.any((item) => item.id == initialItem.id)) {
+        _picked = [..._picked, initialItem];
+      }
+      _recommend(showFeedback: false);
+    }
   }
 
   @override
@@ -76,6 +101,9 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
   };
 
   bool _isAnchor(String slot) => _anchorAt(slot) != null;
+
+  List<WardrobeItem> get _lockedItems =>
+      _picked.where((item) => _lockedIds.contains(item.id)).toList();
 
   List<WardrobeItem> _compatibleCandidates(String slot) {
     if (_isAnchor(slot)) return const [];
@@ -111,6 +139,8 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       _compatibleCandidates(slot).isNotEmpty;
 
   void _setAnchor(String slot, WardrobeItem item) {
+    final current = _anchorAt(slot);
+    if (current != null && _lockedIds.contains(current.id)) return;
     setState(() {
       if (slot == 'Tops') {
         _anchorTop = item;
@@ -118,19 +148,34 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         _anchorBottom = item;
       }
       _hasGenerated = false;
-      _picked = [?_anchorTop, ?_anchorBottom];
+      _picked = [
+        ..._lockedItems,
+        if (_anchorTop != null && !_lockedIds.contains(_anchorTop!.id))
+          _anchorTop!,
+        if (_anchorBottom != null &&
+            !_lockedIds.contains(_anchorBottom!.id) &&
+            _anchorBottom!.id != _anchorTop?.id)
+          _anchorBottom!,
+      ];
     });
   }
 
   void _remove(String slot) {
-    if (_isAnchor(slot)) return;
+    final item = _at(slot);
+    if (_isAnchor(slot) || (item != null && _lockedIds.contains(item.id))) {
+      return;
+    }
     setState(() {
       _picked = _picked.where((i) => i.category != slot).toList();
     });
   }
 
   void _refreshSlot(String slot) {
-    if (_isAnchor(slot)) return;
+    final current = _at(slot);
+    if (_isAnchor(slot) ||
+        (current != null && _lockedIds.contains(current.id))) {
+      return;
+    }
     final candidates = _compatibleCandidates(slot);
     if (candidates.isEmpty) {
       setState(() {
@@ -140,7 +185,6 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       return;
     }
 
-    final current = _at(slot);
     final currentIndex = current == null
         ? -1
         : candidates.indexWhere((item) => item.id == current.id);
@@ -180,6 +224,8 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
   }
 
   void _clearAnchor(String slot) {
+    final current = _anchorAt(slot);
+    if (current != null && _lockedIds.contains(current.id)) return;
     setState(() {
       if (slot == 'Tops') {
         _anchorTop = null;
@@ -187,20 +233,48 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         _anchorBottom = null;
       }
       _hasGenerated = false;
-      _picked = [?_anchorTop, ?_anchorBottom];
+      _picked = [
+        ..._lockedItems,
+        if (_anchorTop != null && !_lockedIds.contains(_anchorTop!.id))
+          _anchorTop!,
+        if (_anchorBottom != null &&
+            !_lockedIds.contains(_anchorBottom!.id) &&
+            _anchorBottom!.id != _anchorTop?.id)
+          _anchorBottom!,
+      ];
     });
   }
 
-  void _recommend() {
+  void _recommend({bool showFeedback = true}) {
     final anchors = [
       _anchorTop,
       _anchorBottom,
     ].whereType<WardrobeItem>().toList();
+    final lockedItems = _lockedItems;
     if (anchors.isEmpty) {
+      if (lockedItems.isNotEmpty) {
+        final recommendation = _recommendAroundLockedItems(lockedItems);
+        setState(() {
+          _picked = recommendation ?? lockedItems;
+          _hasGenerated = true;
+        });
+        if (recommendation == null && showFeedback) {
+          showNote(
+            context,
+            'Belum ada pakaian yang cocok untuk melengkapi pilihan ini',
+          );
+        }
+        return;
+      }
       setState(() {
         _hasGenerated = true;
       });
-      showNote(context, 'Pilih atasan, bawahan, atau keduanya terlebih dahulu');
+      if (showFeedback) {
+        showNote(
+          context,
+          'Pilih atasan, bawahan, atau keduanya terlebih dahulu',
+        );
+      }
       return;
     }
     final recommendations = const RuleBasedRecommender()
@@ -212,22 +286,42 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         );
     if (recommendations.isEmpty) {
       setState(() {
-        _picked = [...anchors];
+        _picked = [
+          ...lockedItems,
+          ...anchors.where(
+            (anchor) => !lockedItems.any((item) => item.id == anchor.id),
+          ),
+        ];
         _hasGenerated = true;
       });
-      showNote(
-        context,
-        'Belum ada pakaian yang cocok untuk melengkapi pilihan ini',
-      );
+      if (showFeedback) {
+        showNote(
+          context,
+          'Belum ada pakaian yang cocok untuk melengkapi pilihan ini',
+        );
+      }
       return;
     }
 
-    final selected = [...anchors];
-    final bestRecommendation = recommendations.first.items;
+    final selected = [
+      ...lockedItems,
+      ...anchors.where(
+        (anchor) => !lockedItems.any((item) => item.id == anchor.id),
+      ),
+    ];
+    bool compatibleWithLocked(WardrobeItem candidate) => lockedItems.every(
+      (locked) =>
+          candidate.id == locked.id ||
+          pairScore(locked, candidate, occasion: _occasion) >= _threshold,
+    );
     for (final slot in ['Tops', 'Bottoms']) {
       if (selected.any((item) => item.category == slot)) continue;
-      final item = bestRecommendation
-          .where((candidate) => candidate.category == slot)
+      final item = recommendations
+          .expand((recommendation) => recommendation.items)
+          .where(
+            (candidate) =>
+                candidate.category == slot && compatibleWithLocked(candidate),
+          )
           .firstOrNull;
       if (item != null) selected.add(item);
     }
@@ -238,6 +332,7 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       for (final recommendation in recommendations) {
         for (final candidate in recommendation.items) {
           if (candidate.category == slot &&
+              compatibleWithLocked(candidate) &&
               selected.every(
                 (existing) =>
                     pairScore(existing, candidate, occasion: _occasion) >=
@@ -256,6 +351,54 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
       _picked = selected;
       _hasGenerated = true;
     });
+  }
+
+  List<WardrobeItem>? _recommendAroundLockedItems(
+    List<WardrobeItem> lockedItems,
+  ) {
+    bool compatibleWithLocked(WardrobeItem candidate) => lockedItems.every(
+      (locked) =>
+          candidate.id == locked.id ||
+          pairScore(locked, candidate, occasion: _occasion) >= _threshold,
+    );
+
+    List<WardrobeItem>? bestItems;
+    var bestScore = -1.0;
+    for (final top in _catalog.where((item) => item.category == 'Tops')) {
+      if (!compatibleWithLocked(top)) continue;
+      final recommendations = const RuleBasedRecommender()
+          .recommendWithBestHarmony(
+            anchors: [top],
+            wardrobe: _catalog,
+            occasion: _occasion,
+            threshold: _threshold,
+          );
+      for (final recommendation in recommendations) {
+        final selected = [...lockedItems];
+        var compatible = true;
+        for (final candidate in recommendation.items) {
+          if (selected.any((item) => item.category == candidate.category)) {
+            continue;
+          }
+          if (!compatibleWithLocked(candidate)) {
+            compatible = false;
+            break;
+          }
+          selected.add(candidate);
+        }
+        if (!compatible ||
+            !selected.any((item) => item.category == 'Tops') ||
+            !selected.any((item) => item.category == 'Bottoms')) {
+          continue;
+        }
+        final score = outfitScore(selected, occasion: _occasion);
+        if (score > bestScore) {
+          bestItems = selected;
+          bestScore = score;
+        }
+      }
+    }
+    return bestItems;
   }
 
   Future<void> _save() async {
@@ -349,6 +492,12 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
                         _threshold = value;
                       }),
                       onRecommend: _recommend,
+                      topLocked:
+                          _anchorTop != null &&
+                          _lockedIds.contains(_anchorTop!.id),
+                      bottomLocked:
+                          _anchorBottom != null &&
+                          _lockedIds.contains(_anchorBottom!.id),
                     ),
                     const SizedBox(height: 16),
                     _ScoreCard(
@@ -371,7 +520,10 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
                         slot: slot,
                         item: _at(slot),
                         optional: _isOptional(slot),
-                        locked: _isAnchor(slot),
+                        locked:
+                            _isAnchor(slot) ||
+                            (_at(slot) != null &&
+                                _lockedIds.contains(_at(slot)!.id)),
                         hasGenerated: _hasGenerated,
                         emptyCompatible:
                             _hasGenerated &&
@@ -568,6 +720,8 @@ class _RecommendationControls extends StatelessWidget {
     required this.onOccasion,
     required this.onThreshold,
     required this.onRecommend,
+    required this.topLocked,
+    required this.bottomLocked,
   });
 
   final WardrobeItem? top;
@@ -579,6 +733,8 @@ class _RecommendationControls extends StatelessWidget {
   final ValueChanged<String> onOccasion;
   final ValueChanged<double> onThreshold;
   final VoidCallback onRecommend;
+  final bool topLocked;
+  final bool bottomLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -614,8 +770,9 @@ class _RecommendationControls extends StatelessWidget {
             slot: 'Tops',
             item: top,
             optional: false,
-            onPick: () => onPickAnchor('Tops'),
-            onClear: () => onClearAnchor('Tops'),
+            locked: topLocked,
+            onPick: topLocked ? null : () => onPickAnchor('Tops'),
+            onClear: topLocked ? () {} : () => onClearAnchor('Tops'),
           ),
           const SizedBox(height: 8),
           _SlotRow(
@@ -623,8 +780,9 @@ class _RecommendationControls extends StatelessWidget {
             slot: 'Bottoms',
             item: bottom,
             optional: false,
-            onPick: () => onPickAnchor('Bottoms'),
-            onClear: () => onClearAnchor('Bottoms'),
+            locked: bottomLocked,
+            onPick: bottomLocked ? null : () => onPickAnchor('Bottoms'),
+            onClear: bottomLocked ? () {} : () => onClearAnchor('Bottoms'),
           ),
           const SizedBox(height: 8),
           Text(
@@ -695,7 +853,7 @@ class _RecommendationControls extends StatelessWidget {
             children: [
               Expanded(
                 child: Slider(
-                  value: threshold,
+                  value: threshold.clamp(0.50, 0.95),
                   min: 0.50,
                   max: 0.95,
                   divisions: 9,

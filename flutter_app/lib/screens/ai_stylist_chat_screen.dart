@@ -502,7 +502,7 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
         id: newOutfitId(),
         name: safeName.isEmpty ? 'Rekomendasi AI Stylist' : safeName,
         itemIds: validUuidIds,
-        threshold: (option.matchScore / 100.0).clamp(0.0, 1.0),
+        threshold: 0.80,
         favorite: true,
       );
       await saveOutfit(outfit);

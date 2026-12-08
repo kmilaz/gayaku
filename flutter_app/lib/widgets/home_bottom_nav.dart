@@ -346,8 +346,12 @@ class _NavButton extends StatelessWidget {
           tooltip: label,
           isSelected: selected,
           onPressed: onTap,
-          icon: Icon(icon, size: 22, color: palette.onAction),
-          style: IconButton.styleFrom(backgroundColor: palette.action),
+          icon: Icon(icon, size: 26, color: palette.onAction),
+          style: IconButton.styleFrom(
+            backgroundColor: palette.action,
+            minimumSize: const Size(54, 54),
+            padding: const EdgeInsets.all(12),
+          ),
         ),
       );
     }

@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../logic/color_extraction.dart';
 import '../logic/garment_defaults.dart';
+import '../logic/outfit_matcher.dart';
+import '../logic/rule_based_recommender.dart';
 import '../logic/scan_pipeline.dart';
 import '../models/wardrobe.dart';
 import '../services/wardrobe_service.dart';
@@ -219,14 +221,11 @@ class _ScanScreenState extends State<ScanScreen> {
             imagePath: cutout.path,
             colorName: draft.colorName,
             color: draft.color,
-            formality: defaultFormality(
-              draft.category,
-              subcategory: draft.result.label,
-            ),
-            occasions: defaultOccasions(
-              draft.category,
-              subcategory: draft.result.label,
-            ),
+            formality: draft.formality,
+            occasions: [
+              for (final occasion in RuleBasedRecommender.occasions)
+                if (draft.occasions.contains(occasion)) occasion,
+            ],
           ),
         );
       }
@@ -275,7 +274,20 @@ class _ScanScreenState extends State<ScanScreen> {
         selected: draft.category,
       ),
     );
-    if (picked != null) setState(() => draft.category = picked);
+    if (picked == null) return;
+    setState(() {
+      draft.category = picked;
+      // The seeded formality and occasions came from the Category the model
+      // guessed. Correcting it makes those seeds stale, so re-derive them from
+      // the Category the user settled on.
+      draft.formality = defaultFormality(
+        picked,
+        subcategory: draft.result.label,
+      );
+      draft.occasions
+        ..clear()
+        ..addAll(defaultOccasions(picked, subcategory: draft.result.label));
+    });
   }
 
   Future<void> _editColor() async {
@@ -435,6 +447,68 @@ class _ScanScreenState extends State<ScanScreen> {
                         '${(draft.result.confidence * 100).round()}% yakin',
                         style: Theme.of(context).textTheme.labelMedium!
                             .copyWith(color: palette.inkMuted),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Formalitas',
+                        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: palette.inkMuted,
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Slider(
+                              value: draft.formality.toDouble(),
+                              min: 1,
+                              max: 5,
+                              divisions: 4,
+                              label: '${draft.formality}',
+                              activeColor: palette.actionInk,
+                              inactiveColor: palette.accentTint,
+                              onChanged: (value) => setState(
+                                () => draft.formality = value.round(),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${draft.formality}/5',
+                            style: Theme.of(context).textTheme.labelLarge!
+                                .copyWith(
+                                  fontWeight: FontWeight.w500,
+                                  color: palette.inkMuted,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Acara',
+                        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: palette.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final occasion
+                              in RuleBasedRecommender.occasions)
+                            FilterChip(
+                              label: Text(occasionLabel(occasion)),
+                              selected: draft.occasions.contains(occasion),
+                              onSelected: (selected) => setState(() {
+                                if (selected) {
+                                  draft.occasions.add(occasion);
+                                } else {
+                                  draft.occasions.remove(occasion);
+                                }
+                              }),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Align(
@@ -915,7 +989,14 @@ class _Draft {
     : name = TextEditingController(text: result.suggestedName),
       category = result.category,
       color = result.dominantColor,
-      colorName = result.colorName;
+      colorName = result.colorName,
+      formality = defaultFormality(
+        result.category,
+        subcategory: result.label,
+      ),
+      occasions = {
+        ...defaultOccasions(result.category, subcategory: result.label),
+      };
 
   final ScanResult result;
   final TextEditingController name;
@@ -923,13 +1004,18 @@ class _Draft {
   Color color;
   String colorName;
 
-  /// Worth a second look: the classifier was unsure, or the detector called it an accessory.
+  /// Seeded from the garment type and corrected here, before the item is saved.
   ///
-  /// Accessories are flagged whatever the score says, because the detector cannot tell a bag
-  /// from a belt and the class list holds no bag (`docs/multi-item-scan.md`).
-  bool get flagged =>
-      result.confidence < flagConfidenceThreshold ||
-      result.detectedCategory == 'Accessories';
+  /// Formality and occasion are not in the pixels: the type row is a starting
+  /// point, and the user is the only one who knows a sandal from an oxford.
+  int formality;
+  final Set<String> occasions;
+
+  /// Worth a second look: the classifier was unsure.
+  ///
+  /// The threshold is provisional until it is measured per class on a phone
+  /// (`docs/multi-item-scan.md`).
+  bool get flagged => result.confidence < flagConfidenceThreshold;
 
   void dispose() => name.dispose();
 }

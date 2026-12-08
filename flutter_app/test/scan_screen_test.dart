@@ -65,7 +65,6 @@ ScanResult garment({
   required String category,
   required String name,
   double confidence = 0.87,
-  String? detectedCategory,
 }) => ScanResult(
   cutoutPng: onePixelPng,
   dominantColor: const Color(0xFFC81E28),
@@ -75,7 +74,6 @@ ScanResult garment({
   suggestedName: name,
   confidence: confidence,
   box: const Rect.fromLTRB(0.1, 0.1, 0.6, 0.6),
-  detectedCategory: detectedCategory,
 );
 
 /// Same as [openScanner] but injects the list-returning scanner the carousel needs.
@@ -269,18 +267,15 @@ void main() {
     expect(saved, containsAll(<String>['Kemeja', 'Jeans']));
   });
 
-  testWidgets('an accessory is flagged even when the classifier is sure', (
-    tester,
-  ) async {
+  testWidgets('a confident accessory is not flagged any more', (tester) async {
     await openScannerAll(
       tester,
       scanner: (_) async => [
         garment(
-          label: 'Topi',
+          label: 'Tas',
           category: 'Accessories',
-          name: 'Topi',
+          name: 'Tas',
           confidence: 0.95,
-          detectedCategory: 'Accessories',
         ),
       ],
       documents: temp,
@@ -289,7 +284,7 @@ void main() {
     await tester.tap(find.byTooltip('Pilih dari galeri'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('mungkin belum tepat'), findsOneWidget);
+    expect(find.textContaining('mungkin belum tepat'), findsNothing);
     expect(find.text('Simpan ke Wardrobe'), findsOneWidget);
   });
 
@@ -358,5 +353,46 @@ void main() {
       reason:
           'a saved scan lands on the wardrobe page, it does not pop the shell',
     );
+  });
+
+  testWidgets('the review screen saves the formality and occasion the user sets', (
+    tester,
+  ) async {
+    await openScanner(
+      tester,
+      scanner: (_) async => detectedGarment(),
+      documents: temp,
+    );
+
+    await tester.tap(find.byTooltip('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+
+    // The scan seeds 3 from `Tops`; the user says this piece is a 5.
+    final slider = find.byType(Slider).first;
+    await tester.ensureVisible(slider);
+    await tester.pump();
+    await tester.drag(slider, const Offset(400, 0));
+    await tester.pump();
+
+    final sport = find.widgetWithText(FilterChip, 'Sport');
+    await tester.ensureVisible(sport);
+    await tester.pump();
+    await tester.tap(sport);
+    await tester.pump();
+
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan ke Wardrobe');
+    await tester.ensureVisible(saveButton);
+    await tester.runAsync(() async {
+      await tester.tap(saveButton);
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (wardrobeItems.value.isEmpty && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+
+    final item = wardrobeItems.value.single;
+    expect(item.formality, 5);
+    expect(item.occasions, contains('Sport'));
   });
 }

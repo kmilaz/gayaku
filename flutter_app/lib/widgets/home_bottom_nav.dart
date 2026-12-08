@@ -46,7 +46,7 @@ class _HomeBottomNavState extends State<HomeBottomNav> {
       icon: Icons.checkroom_outlined,
       label: isIndonesian ? 'Lemari' : 'Wardrobe',
     ),
-    (icon: Icons.qr_code_scanner, label: isIndonesian ? 'Pindai' : 'Scan'),
+    (icon: Icons.photo_camera_outlined, label: isIndonesian ? 'Pindai' : 'Scan'),
     (
       icon: Icons.calendar_month_outlined,
       label: isIndonesian ? 'Jadwal' : 'Planner',
@@ -330,19 +330,40 @@ class _NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     if (isScan) {
-      return IconButton(
-        tooltip: label,
-        onPressed: onTap,
-        icon: Icon(icon, size: 22, color: palette.onAction),
-        style: IconButton.styleFrom(backgroundColor: palette.action),
+      // The scan action is a red circle whether or not its page is open, so
+      // being on the page needs a mark of its own. The ring reserves its space
+      // in both states: a bar that grows when the tab changes would jump.
+      return Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? palette.accentInk : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: IconButton(
+          tooltip: label,
+          isSelected: selected,
+          onPressed: onTap,
+          icon: Icon(icon, size: 22, color: palette.onAction),
+          style: IconButton.styleFrom(backgroundColor: palette.action),
+        ),
       );
     }
     final color = selected ? palette.ink : palette.inkMuted;
     final button = InkWell(
       onTap: onTap,
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      borderRadius: const BorderRadius.all(Radius.circular(14)),
+      // The tinted pill is what `accentTint` is for: with only an ink/inkMuted
+      // swap the current page was barely distinguishable on the navy bar.
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? palette.accentTint : Colors.transparent,
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

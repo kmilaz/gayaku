@@ -88,63 +88,73 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: palette.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const GreetingHeader(),
-                    const SizedBox(height: 20),
-                    Text(
-                      "Today's Look",
-                      style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 24,
-                        height: 30 / 24,
-                        fontWeight: FontWeight.bold,
-                        color: palette.ink,
-                      ),
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, langCode, _) {
+        final isId = langCode == 'id';
+        return Scaffold(
+          backgroundColor: palette.canvas,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const GreetingHeader(),
+                        const SizedBox(height: 20),
+                        Text(
+                          isId ? 'Tampilan Hari Ini' : "Today's Look",
+                          style: GoogleFonts.bricolageGrotesque(
+                            fontSize: 24,
+                            height: 30 / 24,
+                            fontWeight: FontWeight.bold,
+                            color: palette.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const TodaysLookSection(),
+                        const SizedBox(height: 20),
+                        _buildAiStylistCard(context, palette, isId),
+                        const SizedBox(height: 20),
+                        QuickActions(
+                          onFavoriteTap: () => openNavDestination(
+                            context,
+                            1,
+                            initialTab: 1,
+                            initialFavoritesOnly: true,
+                          ),
+                          onPlannerTap: () => openNavDestination(context, 3),
+                        ),
+                        const SizedBox(height: 20),
+                        const RecentlyAdded(),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    const TodaysLookSection(),
-                    const SizedBox(height: 20),
-                    _buildAiStylistCard(context, palette),
-                    const SizedBox(height: 20),
-                    QuickActions(
-                      onFavoriteTap: () => openNavDestination(
-                        context,
-                        1,
-                        initialTab: 1,
-                        initialFavoritesOnly: true,
-                      ),
-                      onPlannerTap: () => openNavDestination(context, 3),
-                    ),
-                    const SizedBox(height: 20),
-                    const RecentlyAdded(),
-                  ],
+                  ),
                 ),
-              ),
+                if (widget.showNav)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: HomeBottomNav(
+                      currentIndex: 0,
+                      onTap: (index) => openNavDestination(context, index),
+                    ),
+                  ),
+              ],
             ),
-            if (widget.showNav)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: HomeBottomNav(
-                  currentIndex: 0,
-                  onTap: (index) => openNavDestination(context, index),
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildAiStylistCard(BuildContext context, AppPalette palette) {
+  Widget _buildAiStylistCard(
+    BuildContext context,
+    AppPalette palette,
+    bool isId,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -200,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  'TANYA GAYA',
+                  isId ? 'TANYA GAYA' : 'ASK STYLE',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -229,7 +239,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      "Tanya AI: 'Outfit wisuda, ngampus, atau kondangan'...",
+                      isId
+                          ? "Tanya AI: 'Outfit wisuda, ngampus, atau kondangan'..."
+                          : "Ask AI: 'Graduation, campus, or party outfit'...",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 12.5, color: palette.inkMuted),

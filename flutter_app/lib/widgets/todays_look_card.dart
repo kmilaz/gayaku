@@ -136,19 +136,27 @@ class _NoPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: palette.sheet,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      // The section header above already says "Today's Look"; the card only
-      // carries the empty state.
-      child: Text(
-        'Belum ada rencana untuk hari ini.',
-        style: GoogleFonts.inter(fontSize: 13, color: palette.inkMuted),
-      ),
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, langCode, _) {
+        final isId = langCode == 'id';
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: palette.sheet,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          // The section header above already says "Today's Look"; the card only
+          // carries the empty state.
+          child: Text(
+            isId
+                ? 'Belum ada rencana untuk hari ini.'
+                : 'No look planned for today.',
+            style: GoogleFonts.inter(fontSize: 13, color: palette.inkMuted),
+          ),
+        );
+      },
     );
   }
 }

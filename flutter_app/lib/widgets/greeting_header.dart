@@ -9,6 +9,11 @@ class GreetingHeader extends StatelessWidget {
 
   static String greetingFor(DateTime now) {
     final hour = now.hour;
+    if (isIndonesian) {
+      if (hour < 12) return 'Selamat Pagi,';
+      if (hour < 17) return 'Selamat Siang,';
+      return 'Selamat Malam,';
+    }
     if (hour < 12) return 'Good Morning,';
     if (hour < 17) return 'Good Afternoon,';
     return 'Good Evening,';
@@ -17,40 +22,43 @@ class GreetingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                greetingFor(DateTime.now()),
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  height: 18 / 13,
-                  color: palette.inkMuted,
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, _, _) => Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  greetingFor(DateTime.now()),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    height: 18 / 13,
+                    color: palette.inkMuted,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              // ValueListenableBuilder akan otomatis mendeteksi perubahan nama seketika!
-              ValueListenableBuilder<String>(
-                valueListenable: globalUserName,
-                builder: (context, currentName, child) {
-                  return Text(
-                    currentName.isNotEmpty ? currentName : 'User',
-                    style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 32,
-                      height: 38 / 32,
-                      fontWeight: FontWeight.bold,
-                      color: palette.ink,
-                    ),
-                  );
-                },
-              ),
-            ],
+                const SizedBox(height: 2),
+                // ValueListenableBuilder akan otomatis mendeteksi perubahan nama seketika!
+                ValueListenableBuilder<String>(
+                  valueListenable: globalUserName,
+                  builder: (context, currentName, child) {
+                    return Text(
+                      currentName.isNotEmpty ? currentName : 'User',
+                      style: GoogleFonts.bricolageGrotesque(
+                        fontSize: 32,
+                        height: 38 / 32,
+                        fontWeight: FontWeight.bold,
+                        color: palette.ink,
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -31,21 +31,51 @@ class WeeklyPlanner extends StatefulWidget {
 }
 
 class _WeeklyPlannerState extends State<WeeklyPlanner> {
-  static const _dayNames = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-  static const _monthNames = [
-    'JANUARY',
-    'FEBRUARY',
-    'MARCH',
-    'APRIL',
-    'MAY',
-    'JUNE',
-    'JULY',
-    'AUGUST',
-    'SEPTEMBER',
-    'OCTOBER',
-    'NOVEMBER',
-    'DECEMBER',
-  ];
+  static List<String> get _dayNames => isIndonesian
+      ? const ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN']
+      : const ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+  static List<String> get _fullDayNames => isIndonesian
+      ? const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+      : const [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+          'Sunday',
+        ];
+
+  static List<String> get _monthNames => isIndonesian
+      ? const [
+          'JANUARI',
+          'FEBRUARI',
+          'MARET',
+          'APRIL',
+          'MEI',
+          'JUNI',
+          'JULI',
+          'AGUSTUS',
+          'SEPTEMBER',
+          'OKTOBER',
+          'NOVEMBER',
+          'DESEMBER',
+        ]
+      : const [
+          'JANUARY',
+          'FEBRUARY',
+          'MARCH',
+          'APRIL',
+          'MAY',
+          'JUNE',
+          'JULY',
+          'AUGUST',
+          'SEPTEMBER',
+          'OCTOBER',
+          'NOVEMBER',
+          'DECEMBER',
+        ];
 
   DateTime _weekStart = _mondayOf(DateTime.now());
   int _selectedDay = -1;
@@ -135,7 +165,12 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
     try {
       await savePlannerEntry(result);
       if (mounted) {
-        showSuccessSnackBar(context, 'Jadwal outfit berhasil disimpan');
+        showSuccessSnackBar(
+          context,
+          isIndonesian
+              ? 'Jadwal outfit berhasil disimpan'
+              : 'Outfit schedule saved',
+        );
       }
     } catch (error) {
       _showBackendError(error);
@@ -166,7 +201,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: palette.sheet,
         title: Text(
-          'Clear this day?',
+          isIndonesian ? 'Hapus jadwal hari ini?' : 'Clear this day?',
           style: GoogleFonts.bricolageGrotesque(
             fontSize: 24,
             height: 30 / 24,
@@ -174,13 +209,15 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
             color: palette.ink,
           ),
         ),
-        content: const Text(
-          'This will remove the outfit planned for this day.',
+        content: Text(
+          isIndonesian
+              ? 'Tindakan ini akan menghapus outfit yang dijadwalkan untuk hari ini.'
+              : 'This will remove the outfit planned for this day.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(isIndonesian ? 'Batal' : 'Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -188,7 +225,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
               foregroundColor: palette.onAction,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Clear'),
+            child: Text(isIndonesian ? 'Hapus' : 'Clear'),
           ),
         ],
       ),
@@ -197,7 +234,12 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
     try {
       await deletePlannerEntry(date);
       if (mounted) {
-        showSuccessSnackBar(context, 'Jadwal outfit berhasil dihapus');
+        showSuccessSnackBar(
+          context,
+          isIndonesian
+              ? 'Jadwal outfit berhasil dihapus'
+              : 'Outfit schedule cleared',
+        );
       }
     } catch (error) {
       _showBackendError(error);
@@ -221,7 +263,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Planner settings',
+                isIndonesian ? 'Pengaturan jadwal' : 'Planner settings',
                 style: GoogleFonts.bricolageGrotesque(
                   fontSize: 24,
                   height: 30 / 24,
@@ -232,7 +274,11 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 activeThumbColor: palette.action,
-                title: const Text('Show days without an outfit'),
+                title: Text(
+                  isIndonesian
+                      ? 'Tampilkan hari tanpa outfit'
+                      : 'Show days without an outfit',
+                ),
                 value: _showEmptyDays,
                 onChanged: (value) {
                   setState(() => _showEmptyDays = value);
@@ -248,7 +294,9 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                         setSheetState(() {});
                       },
                       icon: const Icon(Icons.chevron_left),
-                      label: const Text('Previous week'),
+                      label: Text(
+                        isIndonesian ? 'Minggu lalu' : 'Previous week',
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -259,7 +307,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                         setSheetState(() {});
                       },
                       icon: const Icon(Icons.chevron_right),
-                      label: const Text('Next week'),
+                      label: Text(isIndonesian ? 'Minggu depan' : 'Next week'),
                     ),
                   ),
                 ],
@@ -315,7 +363,9 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Weekly Planner',
+                                isIndonesian
+                                    ? 'Jadwal Mingguan'
+                                    : 'Weekly Planner',
                                 style: GoogleFonts.bricolageGrotesque(
                                   fontSize: 24,
                                   height: 30 / 24,
@@ -327,7 +377,9 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                           ),
                         ),
                         IconButton.filledTonal(
-                          tooltip: 'Planner settings',
+                          tooltip: isIndonesian
+                              ? 'Pengaturan jadwal'
+                              : 'Planner settings',
                           onPressed: _showSettings,
                           style: IconButton.styleFrom(
                             backgroundColor: palette.surface,
@@ -422,7 +474,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
         Expanded(
           child: outfit == null
               ? _EmptyDayCard(
-                  dayName: _dayNames[dayIndex],
+                  dayName: _fullDayNames[dayIndex],
                   onTap: () => _editOutfit(date),
                 )
               : isSelected
@@ -492,7 +544,9 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
         borderRadius: BorderRadius.all(Radius.circular(24)),
       ),
       title: Text(
-        current == null ? 'Plan outfit' : 'Edit outfit',
+        current == null
+            ? (isIndonesian ? 'Rencanakan outfit' : 'Plan outfit')
+            : (isIndonesian ? 'Edit outfit' : 'Edit outfit'),
         style: GoogleFonts.bricolageGrotesque(
           fontSize: 24,
           height: 30 / 24,
@@ -508,9 +562,11 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
             TextField(
               controller: _occasionController,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Occasion',
-                hintText: 'e.g. Work, dinner, or weekend',
+              decoration: InputDecoration(
+                labelText: isIndonesian ? 'Acara' : 'Occasion',
+                hintText: isIndonesian
+                    ? 'mis. Kerja, makan malam, atau akhir pekan'
+                    : 'e.g. Work, dinner, or weekend',
               ),
             ),
             const SizedBox(height: 12),
@@ -518,7 +574,9 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
               child: savedOutfits.value.isEmpty
                   ? Center(
                       child: Text(
-                        'Belum ada kombinasi. Simpan satu di tab Kombinasi.',
+                        isIndonesian
+                            ? 'Belum ada kombinasi. Simpan satu di tab Kombinasi.'
+                            : 'No combinations yet. Save one in the Combinations tab.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.inter(
                           fontSize: 13,
@@ -617,7 +675,7 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(isIndonesian ? 'Batal' : 'Cancel'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -637,7 +695,7 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
                     complete: current?.complete ?? false,
                   ),
                 ),
-          child: const Text('Save'),
+          child: Text(isIndonesian ? 'Simpan' : 'Save'),
         ),
       ],
     );
@@ -664,7 +722,7 @@ class _WeekSummary extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Week Planned',
+                isIndonesian ? 'Minggu Terjadwal' : 'Week Planned',
                 style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -682,7 +740,9 @@ class _WeekSummary extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '$plannedCount/7 Days',
+                  isIndonesian
+                      ? '$plannedCount/7 Hari'
+                      : '$plannedCount/7 Days',
                   style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -705,8 +765,12 @@ class _WeekSummary extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             plannedCount == 7
-                ? 'Your outfits are ready for the whole week.'
-                : "You're on track! Plan ${7 - plannedCount} more outfits to complete your week.",
+                ? (isIndonesian
+                      ? 'Outfitmu sudah siap untuk seluruh minggu.'
+                      : 'Your outfits are ready for the whole week.')
+                : (isIndonesian
+                      ? 'Jadwalmu berjalan baik! Rencanakan ${7 - plannedCount} outfit lagi untuk melengkapi minggumu.'
+                      : "You're on track! Plan ${7 - plannedCount} more outfits to complete your week."),
             style: GoogleFonts.inter(
               fontSize: 12,
               height: 1.4,
@@ -788,7 +852,11 @@ class _CompactOutfit extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               IconButton(
-                tooltip: outfit.complete ? 'Mark as planned' : 'Mark complete',
+                tooltip: outfit.complete
+                    ? (isIndonesian
+                          ? 'Tandai belum selesai'
+                          : 'Mark as planned')
+                    : (isIndonesian ? 'Tandai selesai' : 'Mark complete'),
                 onPressed: onToggleComplete,
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
@@ -886,7 +954,9 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton.filledTonal(
-                        tooltip: 'Outfit options',
+                        tooltip: isIndonesian
+                            ? 'Opsi outfit'
+                            : 'Outfit options',
                         onPressed: () => setState(
                           () => _showOutfitActions = !_showOutfitActions,
                         ),
@@ -901,7 +971,7 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
                       if (_showOutfitActions) ...[
                         const SizedBox(height: 8),
                         IconButton.filledTonal(
-                          tooltip: 'Edit outfit',
+                          tooltip: isIndonesian ? 'Edit outfit' : 'Edit outfit',
                           onPressed: () {
                             setState(() => _showOutfitActions = false);
                             widget.onEdit();
@@ -916,7 +986,9 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
                         ),
                         const SizedBox(height: 8),
                         IconButton.filledTonal(
-                          tooltip: 'Clear schedule',
+                          tooltip: isIndonesian
+                              ? 'Hapus jadwal'
+                              : 'Clear schedule',
                           onPressed: () {
                             setState(() => _showOutfitActions = false);
                             widget.onClear();
@@ -950,7 +1022,7 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'PLANNED OUTFIT',
+                          isIndonesian ? 'OUTFIT TERJADWAL' : 'PLANNED OUTFIT',
                           style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -1020,7 +1092,11 @@ class _FeaturedOutfitState extends State<_FeaturedOutfit> {
                         ? Icons.check_circle
                         : Icons.check_circle_outline,
                   ),
-                  label: Text(outfit.complete ? 'Planned' : 'Mark complete'),
+                  label: Text(
+                    outfit.complete
+                        ? (isIndonesian ? 'Terjadwal' : 'Planned')
+                        : (isIndonesian ? 'Tandai selesai' : 'Mark complete'),
+                  ),
                 ),
               );
             }
@@ -1101,7 +1177,7 @@ class _OutfitItemCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      slot.label,
+                      wardrobeCategoryLabel(slot.label),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
@@ -1112,7 +1188,8 @@ class _OutfitItemCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      item?.name ?? 'Not included',
+                      item?.name ??
+                          (isIndonesian ? 'Tidak disertakan' : 'Not included'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
@@ -1195,7 +1272,9 @@ class _EmptyDayCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Plan outfit for ${dayName.toLowerCase().substring(0, 1)}${dayName.toLowerCase().substring(1)}',
+                  isIndonesian
+                      ? 'Rencanakan outfit untuk $dayName'
+                      : 'Plan outfit for $dayName',
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     color: palette.inkMuted,

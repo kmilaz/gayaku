@@ -153,7 +153,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   };
 
   Future<void> removeFavorite(Look look) async {
-    showSuccessSnackBar(context, '${look.title} removed from favorites');
+    showSuccessSnackBar(
+      context,
+      isIndonesian
+          ? '${look.title} dihapus dari favorit'
+          : '${look.title} removed from favorites',
+    );
     try {
       if (_remoteLooks != null) {
         setState(() {

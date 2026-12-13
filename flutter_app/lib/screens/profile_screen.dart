@@ -807,7 +807,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           color: palette.inkMuted,
                         ),
                         onTap: () {
-                          globalLanguage.value = isId ? 'en' : 'id';
+                          final nextLang = isId ? 'en' : 'id';
+                          setGlobalLanguage(nextLang);
                           showSuccessSnackBar(
                             context,
                             isId

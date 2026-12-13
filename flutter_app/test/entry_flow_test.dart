@@ -22,11 +22,11 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.byType(HomeScreen), findsNothing);
 
-    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign In'));
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Masuk'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.text('Quick Actions'), findsOneWidget);
+    expect(find.text('Aksi Cepat'), findsOneWidget);
   });
 }

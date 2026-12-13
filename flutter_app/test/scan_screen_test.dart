@@ -141,26 +141,23 @@ void main() {
       await tester.tap(find.byTooltip('Pilih dari galeri'));
       await tester.pumpAndSettle();
 
-      expect(find.text('AI DETECTED DETAILS'), findsOneWidget);
-      expect(find.text('Tops'), findsOneWidget);
+      expect(find.text('DETAIL TERDETEKSI AI'), findsOneWidget);
+      expect(find.text('Atasan'), findsOneWidget);
       expect(find.text('Merah'), findsOneWidget);
       expect(find.text('Kemeja'), findsOneWidget);
       expect(find.text('Terdeteksi: Shirts • 87% yakin'), findsOneWidget);
 
       // Correct the detected Category the way a user would.
-      final editButton = find.widgetWithText(TextButton, 'Edit').first;
+      final editButton = find.widgetWithText(TextButton, 'Ubah').first;
       await tester.ensureVisible(editButton);
       await tester.tap(editButton);
       await tester.pumpAndSettle();
-      expect(find.text('Pilih category'), findsOneWidget);
-      await tester.tap(find.text('Outerwear').last);
+      expect(find.text('Pilih kategori'), findsOneWidget);
+      await tester.tap(find.text('Luaran').last);
       await tester.pumpAndSettle();
-      expect(find.text('Outerwear'), findsOneWidget);
+      expect(find.text('Luaran'), findsOneWidget);
 
-      final saveButton = find.widgetWithText(
-        FilledButton,
-        'Simpan ke Wardrobe',
-      );
+      final saveButton = find.widgetWithText(FilledButton, 'Simpan ke Lemari');
       await tester.ensureVisible(saveButton);
       // Saving writes a PNG and a SQLite row: real I/O that the fake-async test
       // zone never resolves, so tap and wait inside runAsync.
@@ -214,7 +211,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Pemindaian gagal'), findsOneWidget);
-    expect(find.text('Simpan ke Wardrobe'), findsNothing);
+    expect(find.text('Simpan ke Lemari'), findsNothing);
     expect(
       wardrobeItems.value.where((item) => item.subcategory != null),
       isEmpty,
@@ -290,7 +287,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('mungkin belum tepat'), findsOneWidget);
-    expect(find.text('Simpan ke Wardrobe'), findsOneWidget);
+    expect(find.text('Simpan ke Lemari'), findsOneWidget);
   });
 
   testWidgets('deleting an item removes it from the carousel', (tester) async {
@@ -340,7 +337,7 @@ void main() {
     await tester.tap(find.byTooltip('Pilih dari galeri'));
     await tester.pumpAndSettle();
 
-    final saveButton = find.widgetWithText(FilledButton, 'Simpan ke Wardrobe');
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan ke Lemari');
     await tester.ensureVisible(saveButton);
     await tester.runAsync(() async {
       await tester.tap(saveButton);

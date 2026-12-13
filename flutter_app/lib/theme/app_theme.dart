@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Colour tokens for one mode.
 ///
@@ -255,6 +256,33 @@ final ValueNotifier<String> globalLanguage = ValueNotifier<String>('id');
 final ValueNotifier<bool> globalNotificationsEnabled = ValueNotifier<bool>(
   true,
 );
+
+const String appLanguagePrefsKey = 'app_language';
+
+/// Loads the persisted language (`'id'` or `'en'`) from SharedPreferences.
+Future<void> initGlobalLanguage() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(appLanguagePrefsKey);
+    if (saved == 'id' || saved == 'en') {
+      globalLanguage.value = saved!;
+    }
+  } catch (_) {
+    // Ignore storage errors in unmocked test environments.
+  }
+}
+
+/// Updates [globalLanguage] and persists the selection to SharedPreferences.
+Future<void> setGlobalLanguage(String code) async {
+  final normalized = code == 'en' ? 'en' : 'id';
+  globalLanguage.value = normalized;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(appLanguagePrefsKey, normalized);
+  } catch (_) {
+    // Ignore storage errors in unmocked test environments.
+  }
+}
 
 /// True when the active UI language is Indonesian. Screens read this
 /// instead of comparing the language code themselves.

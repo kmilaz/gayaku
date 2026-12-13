@@ -10,6 +10,7 @@ import 'fixtures.dart';
 import 'package:flutter_app/screens/outfit_builder_screen.dart';
 import 'package:flutter_app/screens/wardrobe_item_detail_screen.dart';
 import 'package:flutter_app/state/outfit_store.dart';
+import 'package:flutter_app/theme/app_theme.dart';
 
 const _top = WardrobeItem(
   id: 'test-kaos',
@@ -303,6 +304,14 @@ void main() {
 
     expect(find.text('Edit Kombinasi'), findsOneWidget);
     expect(find.text('Target Keserasian'), findsOneWidget);
+    final thresholdSlider = tester.widget<Slider>(find.byType(Slider));
+    expect(thresholdSlider.min, 0);
+    expect(thresholdSlider.max, 2);
+    expect(thresholdSlider.divisions, 2);
+    expect(thresholdSlider.value, 2);
+    expect(find.text('Rendah'), findsOneWidget);
+    expect(find.text('Menengah'), findsOneWidget);
+    expect(find.text('Tinggi'), findsOneWidget);
     expect(
       find.text('Minimal skor kecocokan warna, formalitas, dan acara.'),
       findsOneWidget,
@@ -402,6 +411,287 @@ void main() {
 
     expect(savedOutfits.value.single.name, 'Kombinasi Baru');
   });
+
+  testWidgets('target slider stops map to the three saved threshold values', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    savedOutfits.value = [];
+    addTearDown(() => savedOutfits.value = []);
+
+    const top = WardrobeItem(
+      id: 'threshold-top',
+      name: 'Grey Shirt',
+      category: 'Tops',
+      color: Color(0xFF888888),
+      formality: 2,
+      occasions: ['Kasual'],
+      imagePath: '',
+    );
+    const bottom = WardrobeItem(
+      id: 'threshold-bottom',
+      name: 'Grey Pants',
+      category: 'Bottoms',
+      color: Color(0xFF888888),
+      formality: 2,
+      occasions: ['Kasual'],
+      imagePath: '',
+    );
+    const thresholds = [0.60, 0.70, 0.85];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => OutfitBuilderScreen(
+                    existing: SavedOutfit(
+                      id: 'threshold-stop-test',
+                      name: 'Existing',
+                      itemIds: const ['threshold-top', 'threshold-bottom'],
+                      threshold: 0.70,
+                    ),
+                    catalog: const [top, bottom],
+                  ),
+                ),
+              ),
+              child: const Text('Open threshold builder'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (var index = 0; index < thresholds.length; index++) {
+      await tester.tap(find.text('Open threshold builder'));
+      await tester.pumpAndSettle();
+
+      final slider = tester.widget<Slider>(find.byType(Slider));
+      expect(slider.min, 0);
+      expect(slider.max, 2);
+      expect(slider.divisions, 2);
+      expect(slider.value, 1);
+      slider.onChanged!(index.toDouble());
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, index);
+
+      final saveButton = find.text('Simpan Perubahan');
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Threshold test');
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      expect(savedOutfits.value.single.threshold, thresholds[index]);
+    }
+  });
+
+  testWidgets('save-name dialog uses active light and dark palettes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final existing = SavedOutfit(
+      id: 'theme-dialog-test',
+      name: 'Nama lama',
+      itemIds: const ['seed-silk-blouse', 'seed-straight-leg-jeans'],
+      threshold: 0.60,
+    );
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      final palette = theme.extension<AppPalette>()!;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(palette.ink),
+          theme: theme,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => OutfitBuilderScreen(
+                      existing: existing,
+                      catalog: wardrobeFixture,
+                    ),
+                  ),
+                ),
+                child: const Text('Open themed builder'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open themed builder'));
+      await tester.pumpAndSettle();
+      final saveButton = find.text('Simpan Perubahan');
+      await tester.ensureVisible(saveButton);
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      final field = tester.widget<TextField>(find.byType(TextField));
+      final decoration = field.decoration!;
+      expect(dialog.backgroundColor, palette.sheet);
+      expect(dialog.titleTextStyle!.color, palette.ink);
+      expect(field.style!.color, palette.ink);
+      expect(field.cursorColor, palette.actionInk);
+      expect(decoration.hintStyle!.color, palette.inkMuted);
+      expect(
+        (decoration.enabledBorder as OutlineInputBorder).borderSide.color,
+        palette.inkMuted,
+      );
+      expect(
+        (decoration.focusedBorder as OutlineInputBorder).borderSide.color,
+        palette.actionInk,
+      );
+
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets(
+    'refresh all preserves locked items and replaces unlocked slots',
+    (tester) async {
+      tester.view.physicalSize = const Size(420, 2600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const lockedAccessory = WardrobeItem(
+        id: 'bulk-locked',
+        name: 'Locked Watch',
+        category: 'Accessories',
+        color: Color(0xFF888888),
+        formality: 2,
+        occasions: ['Kasual'],
+        imagePath: '',
+      );
+      const catalog = [
+        lockedAccessory,
+        WardrobeItem(
+          id: 'bulk-top-a',
+          name: 'Top A',
+          category: 'Tops',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-top-b',
+          name: 'Top B',
+          category: 'Tops',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-bottom-a',
+          name: 'Bottom A',
+          category: 'Bottoms',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-bottom-b',
+          name: 'Bottom B',
+          category: 'Bottoms',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-coat-a',
+          name: 'Coat A',
+          category: 'Outerwear',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-coat-b',
+          name: 'Coat B',
+          category: 'Outerwear',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-shoes-a',
+          name: 'Shoes A',
+          category: 'Shoes',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+        WardrobeItem(
+          id: 'bulk-shoes-b',
+          name: 'Shoes B',
+          category: 'Shoes',
+          color: Color(0xFF888888),
+          formality: 2,
+          occasions: ['Kasual'],
+          imagePath: '',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: OutfitBuilderScreen(
+            initialItem: lockedAccessory,
+            catalog: catalog,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final oldNames = <String, String>{};
+      for (final slot in ['Tops', 'Bottoms', 'Outerwear', 'Shoes']) {
+        final row = find.byKey(ValueKey('result-$slot'));
+        final texts = tester.widgetList<Text>(
+          find.descendant(of: row, matching: find.byType(Text)),
+        );
+        oldNames[slot] = texts.last.data!;
+      }
+
+      final refreshAll = find.byTooltip('Acak ulang item tidak terkunci');
+      final refreshButton = find.ancestor(
+        of: find.byIcon(Icons.refresh_rounded),
+        matching: find.byType(IconButton),
+      );
+      expect(tester.widget<IconButton>(refreshButton).onPressed, isNotNull);
+      await tester.tap(refreshAll);
+      await tester.pumpAndSettle();
+
+      final lockedRow = find.byKey(const ValueKey('result-Accessories'));
+      expect(
+        find.descendant(of: lockedRow, matching: find.text('Locked Watch')),
+        findsOneWidget,
+      );
+      var changed = false;
+      for (final slot in oldNames.keys) {
+        final row = find.byKey(ValueKey('result-$slot'));
+        final texts = tester.widgetList<Text>(
+          find.descendant(of: row, matching: find.byType(Text)),
+        );
+        changed = changed || texts.last.data != oldNames[slot];
+      }
+      expect(changed, isTrue);
+    },
+  );
 
   testWidgets('builder recommends a complete outfit from one selected top', (
     tester,
@@ -747,10 +1037,10 @@ void main() {
     await tester.drag(find.byType(Slider), const Offset(300, 0));
     await tester.pumpAndSettle();
     final threshold = tester.widget<Slider>(find.byType(Slider)).value;
-    expect(threshold, 0.95);
+    expect(threshold, 2);
     expect(
       pairScore(lockedAccessory, _bottoms, occasion: 'Formal'),
-      lessThan(threshold),
+      lessThan(0.85),
     );
     await tester.tap(find.text('Buat Kombinasi'));
     await tester.pumpAndSettle();

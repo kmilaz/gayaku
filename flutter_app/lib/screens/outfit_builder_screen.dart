@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../logic/outfit_matcher.dart';
@@ -8,6 +10,19 @@ import '../state/wardrobe_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/placeholder_image.dart';
 import '../widgets/note.dart';
+
+const _thresholdStops = [0.60, 0.70, 0.85];
+
+int _thresholdStopFor(double threshold) {
+  var nearestStop = 0;
+  for (var index = 1; index < _thresholdStops.length; index++) {
+    if ((threshold - _thresholdStops[index]).abs() <
+        (threshold - _thresholdStops[nearestStop]).abs()) {
+      nearestStop = index;
+    }
+  }
+  return nearestStop;
+}
 
 /// Build or edit one combination by hand, slot per slot.
 ///
@@ -59,7 +74,8 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
         .where((item) => item.category == 'Bottoms')
         .firstOrNull;
     _hasGenerated = existing != null;
-    _threshold = (existing?.threshold ?? 0.6).clamp(0.50, 0.95);
+    _threshold =
+        _thresholdStops[_thresholdStopFor(existing?.threshold ?? 0.70)];
     final initialItem = widget.initialItem;
     if (initialItem != null) {
       _lockedIds.add(initialItem.id);
@@ -137,6 +153,92 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
 
   bool _hasCompatibleCandidate(String slot) =>
       _compatibleCandidates(slot).isNotEmpty;
+
+  bool get _hasUnlockedSlots => _slots.any((slot) {
+    if (_isAnchor(slot)) return false;
+    final item = _at(slot);
+    return item == null || !_lockedIds.contains(item.id);
+  });
+
+  void _refreshAllUnlocked() {
+    if (!_hasGenerated || !_hasUnlockedSlots) return;
+
+    final fixedItems = <WardrobeItem>[];
+    for (final item in _picked) {
+      if ((_lockedIds.contains(item.id) || _isAnchor(item.category)) &&
+          !fixedItems.any((fixed) => fixed.id == item.id)) {
+        fixedItems.add(item);
+      }
+    }
+    final fixedSlots = fixedItems.map((item) => item.category).toSet();
+    final refreshableSlots = _slots
+        .where((slot) => !fixedSlots.contains(slot))
+        .toList();
+    final random = Random();
+    final optionsBySlot = <List<WardrobeItem?>>[];
+
+    for (final slot in refreshableSlots) {
+      final current = _at(slot);
+      final alternatives =
+          _catalog
+              .where(
+                (item) =>
+                    item.category == slot &&
+                    !fixedItems.any((fixed) => fixed.id == item.id) &&
+                    item.id != current?.id &&
+                    fixedItems.every(
+                      (fixed) =>
+                          pairScore(fixed, item, occasion: _occasion) >=
+                          _threshold,
+                    ),
+              )
+              .toList()
+            ..shuffle(random);
+      final candidates = <WardrobeItem?>[
+        ...alternatives.take(8),
+        if (current != null &&
+            !fixedItems.any((fixed) => fixed.id == current.id))
+          current,
+        null,
+      ];
+      optionsBySlot.add(candidates);
+    }
+
+    List<WardrobeItem>? refreshedItems;
+    bool findCompatibleSet(int slotIndex, List<WardrobeItem> selected) {
+      if (slotIndex == refreshableSlots.length) {
+        refreshedItems = selected;
+        return true;
+      }
+
+      for (final candidate in optionsBySlot[slotIndex]) {
+        if (candidate == null) {
+          if (findCompatibleSet(slotIndex + 1, selected)) return true;
+          continue;
+        }
+        if (selected.any((item) => item.id == candidate.id) ||
+            selected.any(
+              (item) =>
+                  pairScore(item, candidate, occasion: _occasion) < _threshold,
+            )) {
+          continue;
+        }
+        if (findCompatibleSet(slotIndex + 1, [...selected, candidate])) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    findCompatibleSet(0, fixedItems);
+    if (refreshedItems == null) {
+      showNote(context, 'Belum ada kombinasi lain yang memenuhi target');
+      return;
+    }
+    setState(() {
+      _picked = refreshedItems!;
+    });
+  }
 
   void _setAnchor(String slot, WardrobeItem item) {
     final current = _anchorAt(slot);
@@ -416,26 +518,53 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
 
     final enteredName = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Nama Kombinasi'),
-        content: TextField(
-          controller: _name,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Nama kombinasi, mis. Kuliah Senin',
+      builder: (dialogContext) {
+        final palette = AppColors.of(dialogContext);
+        final textTheme = Theme.of(dialogContext).textTheme;
+        final inputBorder = OutlineInputBorder(
+          borderRadius: AppRadius.field,
+          borderSide: BorderSide(color: palette.inkMuted),
+        );
+        return AlertDialog(
+          backgroundColor: palette.sheet,
+          titleTextStyle: textTheme.titleLarge!.copyWith(
+            color: palette.ink,
+            fontWeight: FontWeight.w600,
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Batal'),
+          title: const Text('Nama Kombinasi'),
+          content: TextField(
+            controller: _name,
+            autofocus: true,
+            cursorColor: palette.actionInk,
+            style: textTheme.bodyMedium!.copyWith(color: palette.ink),
+            decoration: InputDecoration(
+              hintText: 'Nama kombinasi, mis. Kuliah Senin',
+              hintStyle: textTheme.bodyMedium!.copyWith(
+                color: palette.inkMuted,
+              ),
+              enabledBorder: inputBorder,
+              focusedBorder: inputBorder.copyWith(
+                borderSide: BorderSide(color: palette.actionInk, width: 2),
+              ),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(_name.text),
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: palette.ink),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.action,
+                foregroundColor: palette.onAction,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(_name.text),
+              child: const Text('Simpan'),
+            ),
+          ],
+        );
+      },
     );
     if (enteredName == null) return;
     final name = enteredName.trim();
@@ -506,12 +635,30 @@ class _OutfitBuilderScreenState extends State<OutfitBuilderScreen> {
                       subscores: outfitSubscores(_picked, occasion: _occasion),
                     ),
                     const SizedBox(height: 20),
-                    Text(
-                      'Hasil Kombinasi',
-                      style: textTheme.headlineSmall!.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: palette.ink,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Hasil Kombinasi',
+                            style: textTheme.headlineSmall!.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: palette.ink,
+                            ),
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          tooltip: 'Acak ulang item tidak terkunci',
+                          onPressed: _hasGenerated && _hasUnlockedSlots
+                              ? _refreshAllUnlocked
+                              : null,
+                          style: IconButton.styleFrom(
+                            backgroundColor: palette.surfaceMuted,
+                            foregroundColor: palette.ink,
+                          ),
+                          icon: const Icon(Icons.refresh_rounded),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     for (final slot in _slots) ...[
@@ -849,28 +996,36 @@ class _RecommendationControls extends StatelessWidget {
               color: palette.inkMuted,
             ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Slider(
-                  value: threshold.clamp(0.50, 0.95),
-                  min: 0.50,
-                  max: 0.95,
-                  divisions: 9,
-                  activeColor: palette.actionInk,
-                  inactiveColor: palette.accentTint,
-                  label: '${(threshold * 100).round()}%',
-                  onChanged: onThreshold,
-                ),
-              ),
-              Text(
-                '${(threshold * 100).round()}%',
-                style: textTheme.labelLarge!.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: palette.inkMuted,
-                ),
-              ),
-            ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (var index = 0; index < _thresholdStops.length; index++)
+                  Text(
+                    ['Rendah', 'Menengah', 'Tinggi'][index],
+                    style: textTheme.labelSmall!.copyWith(
+                      fontWeight: _thresholdStopFor(threshold) == index
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                      color: _thresholdStopFor(threshold) == index
+                          ? palette.ink
+                          : palette.inkMuted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Slider(
+            value: _thresholdStopFor(threshold).toDouble(),
+            min: 0,
+            max: 2,
+            divisions: 2,
+            activeColor: palette.actionInk,
+            inactiveColor: palette.accentTint,
+            onChanged: (value) {
+              onThreshold(_thresholdStops[value.round()]);
+            },
           ),
           SizedBox(
             width: double.infinity,

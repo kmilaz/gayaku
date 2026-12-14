@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/screens/home_screen.dart';
 import 'package:flutter_app/screens/favorites_screen.dart';
@@ -122,5 +123,50 @@ void main() {
 
     expect(find.text('A-Z'), findsOneWidget);
     expect(find.text('Sort Favorite Looks'), findsNothing);
+  });
+
+  test(
+    'Default theme mode is ThemeMode.light and persists manual toggle',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      globalThemeMode.value = ThemeMode.light;
+
+      await initGlobalThemeMode();
+      expect(globalThemeMode.value, ThemeMode.light);
+
+      await setGlobalThemeMode(ThemeMode.dark);
+      expect(globalThemeMode.value, ThemeMode.dark);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(appThemeModePrefsKey), 'dark');
+
+      globalThemeMode.value = ThemeMode.light;
+      await initGlobalThemeMode();
+      expect(globalThemeMode.value, ThemeMode.dark);
+
+      // Reset back to default light for subsequent tests.
+      await setGlobalThemeMode(ThemeMode.light);
+    },
+  );
+
+  test('Default theme mode is ThemeMode.light and persists manual toggle', () async {
+    SharedPreferences.setMockInitialValues({});
+    globalThemeMode.value = ThemeMode.light;
+
+    await initGlobalThemeMode();
+    expect(globalThemeMode.value, ThemeMode.light);
+
+    await setGlobalThemeMode(ThemeMode.dark);
+    expect(globalThemeMode.value, ThemeMode.dark);
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(appThemeModePrefsKey), 'dark');
+
+    globalThemeMode.value = ThemeMode.light;
+    await initGlobalThemeMode();
+    expect(globalThemeMode.value, ThemeMode.dark);
+
+    // Reset back to default light for subsequent tests.
+    await setGlobalThemeMode(ThemeMode.light);
   });
 }

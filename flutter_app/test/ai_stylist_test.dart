@@ -312,16 +312,11 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('AI Stylist GAYAKU'), findsOneWidget);
-        expect(find.text('TANYA GAYA'), findsOneWidget);
-        expect(
-          find.text("Tanya AI: 'Outfit wisuda, ngampus, atau kondangan'..."),
-          findsOneWidget,
-        );
+        expect(find.text('TANYA GAYA'), findsNothing);
+        expect(find.text('Quick Actions'), findsOneWidget);
+        expect(find.byKey(const ValueKey('ai-stylist-orb')), findsOneWidget);
 
-        await tester.tap(
-          find.text("Tanya AI: 'Outfit wisuda, ngampus, atau kondangan'..."),
-        );
+        await tester.tap(find.byKey(const ValueKey('ai-stylist-orb')));
         await tester.pumpAndSettle();
 
         expect(find.byType(AiStylistChatScreen), findsOneWidget);
@@ -329,7 +324,7 @@ void main() {
     );
 
     testWidgets(
-      'AiStylistChatScreen displays friendly opening guide and supports free text',
+      'AiStylistChatScreen displays modern empty state and supports free text',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(640, 1000);
         tester.view.devicePixelRatio = 1.0;
@@ -338,17 +333,13 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: AiStylistChatScreen()));
         await tester.pump();
 
-        expect(find.text('AI Stylist GAYAKU'), findsOneWidget);
+        expect(find.text('Asisten Gaya'), findsOneWidget);
+        expect(find.text('Rekomendasi dari lemarimu'), findsOneWidget);
         expect(
-          find.textContaining('Halo! Aku AI Stylist pribadimu'),
+          find.text('Ada acara apa hari ini? Mari siapkan outfit terbaikmu.'),
           findsOneWidget,
         );
-        expect(
-          find.textContaining(
-            'bebas menanyakan rekomendasi outfit untuk acara apa saja',
-          ),
-          findsOneWidget,
-        );
+        expect(find.text('Outfit ngampus santai'), findsOneWidget);
 
         await tester.enterText(
           find.byType(TextField),
@@ -373,9 +364,9 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: AiStylistChatScreen()));
         await tester.pumpAndSettle();
 
-        expect(find.text('Outfit kuliah hari ini'), findsOneWidget);
-        expect(find.text('Wisuda teman'), findsOneWidget);
-        expect(find.text('Semi-formal meeting'), findsOneWidget);
+        expect(find.text('Outfit ngampus santai'), findsOneWidget);
+        expect(find.text('Kondangan formal'), findsOneWidget);
+        expect(find.text('Meeting & presentasi'), findsOneWidget);
         expect(find.text('Nongkrong kasual'), findsOneWidget);
 
         // Send first session query via free text.
@@ -404,12 +395,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Outfit ke wisuda teman'), findsNothing);
-        expect(find.text('Outfit kuliah hari ini'), findsOneWidget);
+        expect(find.text('Outfit ngampus santai'), findsOneWidget);
 
-        await tester.tap(find.text('Outfit kuliah hari ini'));
+        await tester.tap(find.text('Outfit ngampus santai'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Outfit kuliah hari ini'), findsOneWidget);
+        expect(find.text('Outfit ngampus santai'), findsOneWidget);
 
         // 4. Open "Riwayat Obrolan" (Icons.history_rounded) and switch back to Session 1.
         await tester.tap(find.byIcon(Icons.history_rounded));

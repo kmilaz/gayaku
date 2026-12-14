@@ -67,12 +67,19 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
   late String _currentSessionId;
   bool _isThinking = false;
 
-  static const List<String> _quickPromptSuggestions = [
-    'Outfit kuliah hari ini',
-    'Wisuda teman',
-    'Semi-formal meeting',
-    'Nongkrong kasual',
-  ];
+  static List<String> _quickPromptSuggestions(bool isId) => isId
+      ? const [
+          'Outfit ngampus santai',
+          'Kondangan formal',
+          'Meeting & presentasi',
+          'Nongkrong kasual',
+        ]
+      : const [
+          'Casual campus outfit',
+          'Formal wedding guest',
+          'Meeting & presentation',
+          'Casual hangout',
+        ];
 
   static final RegExp _uuidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
@@ -543,202 +550,283 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
 
-    return Scaffold(
-      backgroundColor: palette.canvas,
-      appBar: AppBar(
-        backgroundColor: palette.sheet,
-        elevation: 0,
-        centerTitle: false,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: palette.ink),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: palette.action.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.auto_awesome, color: palette.action, size: 20),
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, langCode, _) {
+        final isId = langCode == 'id';
+        return Scaffold(
+          backgroundColor: palette.canvas,
+          appBar: AppBar(
+            backgroundColor: palette.sheet,
+            elevation: 0,
+            centerTitle: false,
+            leading: IconButton(
+              icon: Icon(Icons.arrow_back, color: palette.ink),
+              onPressed: () => Navigator.of(context).pop(),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'AI Stylist GAYAKU',
-                    style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: palette.ink,
+            title: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: palette.action.withValues(alpha: 0.10),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: palette.action.withValues(alpha: 0.28),
+                      width: 1.2,
                     ),
                   ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF2E7D32),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Asisten Gaya Pribadi • Online',
-                        style: TextStyle(fontSize: 11, color: palette.inkMuted),
-                      ),
-                    ],
+                  child: Icon(
+                    Icons.checkroom_rounded,
+                    color: palette.action,
+                    size: 19,
                   ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(Icons.history_rounded, color: palette.ink),
-            tooltip: 'Riwayat Obrolan',
-            onPressed: _showHistoryBottomSheet,
-          ),
-          IconButton(
-            icon: Icon(Icons.add_comment_outlined, color: palette.ink),
-            tooltip: 'Obrolan Baru',
-            onPressed: _startNewChat,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Message List (Spacious & Clean)
-            Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                itemCount: _messages.length + (_isThinking ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index < _messages.length) {
-                    return _buildMessageItem(palette, _messages[index]);
-                  }
-                  if (_isThinking && index == _messages.length) {
-                    return _buildThinkingBubble(palette);
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-
-            // Quick Prompt Chips when starting a fresh empty session
-            if (_isEmptyNewSession)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _quickPromptSuggestions.map((prompt) {
-                    return ActionChip(
-                      avatar: Icon(
-                        Icons.auto_awesome,
-                        size: 14,
-                        color: palette.action,
-                      ),
-                      label: Text(
-                        prompt,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isId ? 'Asisten Gaya' : 'Style Studio',
+                        style: GoogleFonts.bricolageGrotesque(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                           color: palette.ink,
                         ),
                       ),
-                      backgroundColor: palette.sheet,
-                      side: BorderSide(
-                        color: palette.action.withValues(alpha: 0.3),
+                      Text(
+                        isId
+                            ? 'Rekomendasi dari lemarimu'
+                            : 'Curated from your wardrobe',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: palette.inkMuted,
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      onPressed: () => _handleSend(prompt),
-                    );
-                  }).toList(),
+                    ],
+                  ),
                 ),
+              ],
+            ),
+            actions: [
+              IconButton(
+                icon: Icon(Icons.history_rounded, color: palette.ink),
+                tooltip: isId ? 'Riwayat Obrolan' : 'Chat History',
+                onPressed: _showHistoryBottomSheet,
               ),
+              IconButton(
+                icon: Icon(Icons.add_comment_outlined, color: palette.ink),
+                tooltip: isId ? 'Obrolan Baru' : 'New Chat',
+                onPressed: _startNewChat,
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: Column(
+              children: [
+                // Empty State (Modern AI Orb) or Active Message List
+                Expanded(
+                  child: _isEmptyNewSession
+                      ? _buildModernEmptyState(palette, isId)
+                      : ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                          itemCount: _messages.length + (_isThinking ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index < _messages.length) {
+                              return _buildMessageItem(
+                                palette,
+                                _messages[index],
+                              );
+                            }
+                            if (_isThinking && index == _messages.length) {
+                              return _buildThinkingBubble(palette, isId);
+                            }
+                            return const SizedBox.shrink();
+                          },
+                        ),
+                ),
 
-            // Message Input Bar
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              decoration: BoxDecoration(
-                color: palette.sheet,
-                border: Border(
-                  top: BorderSide(color: palette.surfaceMuted, width: 1),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: palette.canvas,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: palette.surfaceMuted),
-                      ),
-                      child: TextField(
-                        controller: _textController,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: _handleSend,
-                        style: TextStyle(fontSize: 14, color: palette.ink),
-                        decoration: InputDecoration(
-                          hintText: 'Tanya rekomendasi gaya pakaian...',
-                          hintStyle: TextStyle(
-                            fontSize: 13,
-                            color: palette.inkMuted,
+                // Pill Input Bar
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  decoration: BoxDecoration(
+                    color: palette.sheet,
+                    border: Border(
+                      top: BorderSide(color: palette.surfaceMuted, width: 1),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: palette.canvas,
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(color: palette.surfaceMuted),
                           ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
+                          child: TextField(
+                            controller: _textController,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: _handleSend,
+                            style: TextStyle(fontSize: 14, color: palette.ink),
+                            decoration: InputDecoration(
+                              hintText: isId
+                                  ? 'Tulis acara atau gaya yang kamu inginkan...'
+                                  : 'Describe your occasion or style...',
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: palette.inkMuted,
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 12,
+                              ),
+                            ),
                           ),
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      Material(
+                        color: palette.action,
+                        borderRadius: BorderRadius.circular(24),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: _isThinking
+                              ? null
+                              : () => _handleSend(_textController.text),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.arrow_upward_rounded,
+                              color: palette.onAction,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildModernEmptyState(AppPalette palette, bool isId) {
+    final prompts = _quickPromptSuggestions(isId);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 40),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Minimalist Fashion Assistant Badge
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: palette.action.withValues(alpha: 0.10),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: palette.action.withValues(alpha: 0.28),
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.checkroom_rounded,
+                      color: palette.action,
+                      size: 32,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
+                  // Friendly Main Greeting
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: Text(
+                      isId
+                          ? 'Ada acara apa hari ini? Mari siapkan outfit terbaikmu.'
+                          : "What's the occasion today? Let's style your best outfit.",
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.bricolageGrotesque(
+                        fontSize: 22,
+                        height: 1.25,
+                        fontWeight: FontWeight.bold,
+                        color: palette.ink,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Material(
-                    color: palette.action,
-                    borderRadius: BorderRadius.circular(24),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: _isThinking
-                          ? null
-                          : () => _handleSend(_textController.text),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.arrow_upward_rounded,
-                          color: palette.onAction,
-                          size: 22,
-                        ),
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Text(
+                      isId
+                          ? 'Ceritakan acara, warna favorit, atau suasana yang kamu inginkan dari lemarimu.'
+                          : 'Tell me the occasion, favorite colors, or vibe you want from your wardrobe.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: palette.inkMuted,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Interactive Suggestion Pills
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 10,
+                    children: prompts.map((prompt) {
+                      return ActionChip(
+                        label: Text(
+                          prompt,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: palette.ink,
+                          ),
+                        ),
+                        backgroundColor: palette.sheet,
+                        side: BorderSide(
+                          color: palette.inkMuted.withValues(alpha: 0.22),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        onPressed: () => _handleSend(prompt),
+                      );
+                    }).toList(),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildThinkingBubble(AppPalette palette) {
+  Widget _buildThinkingBubble(AppPalette palette, bool isId) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(
@@ -747,7 +835,11 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
           CircleAvatar(
             radius: 16,
             backgroundColor: palette.action.withValues(alpha: 0.12),
-            child: Icon(Icons.auto_awesome, size: 16, color: palette.action),
+            child: Icon(
+              Icons.checkroom_rounded,
+              size: 16,
+              color: palette.action,
+            ),
           ),
           const SizedBox(width: 10),
           Container(
@@ -770,7 +862,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Stylist sedang mencocokkan lemarimu...',
+                  isId
+                      ? 'Stylist sedang mencocokkan lemarimu...'
+                      : 'Stylist is matching your wardrobe...',
                   style: TextStyle(
                     fontSize: 13,
                     fontStyle: FontStyle.italic,
@@ -830,7 +924,11 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
           CircleAvatar(
             radius: 16,
             backgroundColor: palette.action.withValues(alpha: 0.12),
-            child: Icon(Icons.auto_awesome, size: 16, color: palette.action),
+            child: Icon(
+              Icons.checkroom_rounded,
+              size: 16,
+              color: palette.action,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

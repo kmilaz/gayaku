@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:flutter_app/logic/garment_defaults.dart';
@@ -359,4 +360,69 @@ void main() {
           'a saved scan lands on the wardrobe page, it does not pop the shell',
     );
   });
+
+  testWidgets(
+    'Pre-scan guide opens on first launch, persists flag, and reopens via help button',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+
+      await openScanner(
+        tester,
+        scanner: (_) async => detectedGarment(),
+        documents: temp,
+      );
+
+      expect(find.text('Panduan Foto Pakaian'), findsOneWidget);
+      expect(find.text('Posisi HP Potret (Tegak)'), findsOneWidget);
+      expect(find.text('Pencahayaan Jelas & Terang'), findsOneWidget);
+      expect(find.text('Jarak Ideal (Pas di Bingkai)'), findsOneWidget);
+
+      await tester.tap(find.text('Mengerti, Mulai Scan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Panduan Foto Pakaian'), findsNothing);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('has_seen_scan_guide'), isTrue);
+
+      // Reopen via help button in top bar.
+      await tester.tap(find.byIcon(Icons.help_outline_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Panduan Foto Pakaian'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ScanScreen shows portrait guidance in portrait and warning in landscape',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'has_seen_scan_guide': true});
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await openScanner(
+        tester,
+        scanner: (_) async => detectedGarment(),
+        documents: temp,
+      );
+
+      expect(
+        find.text(
+          'Pastikan cahaya terang & seluruh pakaian masuk di dalam bingkai',
+        ),
+        findsOneWidget,
+      );
+
+      // Switch to landscape dimensions.
+      tester.view.physicalSize = const Size(900, 420);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Posisikan HP secara potret (tegak) untuk hasil scan terbaik',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }

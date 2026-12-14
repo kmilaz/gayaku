@@ -38,7 +38,7 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text('Quick Actions'), findsOneWidget);
+    expect(find.text('Aksi Cepat'), findsOneWidget);
     expect(find.text('Recently Added'), findsNothing);
   });
 
@@ -50,8 +50,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
-    await tester.ensureVisible(find.text('Your Favorite'));
-    await tester.tap(find.text('Your Favorite'));
+    await tester.ensureVisible(find.text('Favoritmu'));
+    await tester.tap(find.text('Favoritmu'));
     await tester.pumpAndSettle();
 
     expect(find.byType(WardrobeScreen), findsOneWidget);
@@ -149,24 +149,27 @@ void main() {
     },
   );
 
-  test('Default theme mode is ThemeMode.light and persists manual toggle', () async {
-    SharedPreferences.setMockInitialValues({});
-    globalThemeMode.value = ThemeMode.light;
+  test(
+    'Default theme mode is ThemeMode.light and persists manual toggle',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      globalThemeMode.value = ThemeMode.light;
 
-    await initGlobalThemeMode();
-    expect(globalThemeMode.value, ThemeMode.light);
+      await initGlobalThemeMode();
+      expect(globalThemeMode.value, ThemeMode.light);
 
-    await setGlobalThemeMode(ThemeMode.dark);
-    expect(globalThemeMode.value, ThemeMode.dark);
+      await setGlobalThemeMode(ThemeMode.dark);
+      expect(globalThemeMode.value, ThemeMode.dark);
 
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(appThemeModePrefsKey), 'dark');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(appThemeModePrefsKey), 'dark');
 
-    globalThemeMode.value = ThemeMode.light;
-    await initGlobalThemeMode();
-    expect(globalThemeMode.value, ThemeMode.dark);
+      globalThemeMode.value = ThemeMode.light;
+      await initGlobalThemeMode();
+      expect(globalThemeMode.value, ThemeMode.dark);
 
-    // Reset back to default light for subsequent tests.
-    await setGlobalThemeMode(ThemeMode.light);
-  });
+      // Reset back to default light for subsequent tests.
+      await setGlobalThemeMode(ThemeMode.light);
+    },
+  );
 }

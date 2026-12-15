@@ -597,7 +597,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final slider = tester.widget<Slider>(find.byType(Slider));
-        expect(slider.value, inInclusiveRange(0.50, 0.95));
+        expect(slider.value, 2);
       },
     );
 

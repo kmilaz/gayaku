@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../logic/color_extraction.dart';
 import '../logic/garment_defaults.dart';
@@ -81,8 +82,121 @@ class _ScanScreenState extends State<ScanScreen> {
   int _index = 0;
   String? _error;
 
+  static const _scanGuideSeenKey = 'has_seen_scan_guide';
+
   _Draft? get _current =>
       _drafts.isEmpty ? null : _drafts[_index.clamp(0, _drafts.length - 1)];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowScanGuide());
+  }
+
+  Future<void> _maybeShowScanGuide() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final seen = prefs.getBool(_scanGuideSeenKey) ?? false;
+      if (!seen && mounted) {
+        await _showScanGuideSheet();
+        await prefs.setBool(_scanGuideSeenKey, true);
+      }
+    } catch (_) {
+      // Ignore storage errors in unmocked test environments.
+    }
+  }
+
+  Future<void> _showScanGuideSheet() async {
+    if (!mounted) return;
+    final palette = AppColors.of(context);
+    final isId = isIndonesian;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: palette.sheet,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheet),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.surfaceMuted,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isId ? 'Panduan Foto Pakaian' : 'Photo Capture Guide',
+                  style: Theme.of(sheetContext).textTheme.titleLarge!.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: palette.ink,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _GuidePointRow(
+                  icon: Icons.stay_current_portrait_rounded,
+                  title: isId
+                      ? 'Posisi HP Potret (Tegak)'
+                      : 'Hold Phone Upright (Portrait)',
+                  description: isId
+                      ? 'Gunakan orientasi vertikal agar proporsi pakaian terbaca akurat.'
+                      : 'Use vertical orientation so garment proportions are read accurately.',
+                ),
+                const SizedBox(height: 14),
+                _GuidePointRow(
+                  icon: Icons.wb_sunny_outlined,
+                  title: isId
+                      ? 'Pencahayaan Jelas & Terang'
+                      : 'Bright & Clear Lighting',
+                  description: isId
+                      ? 'Pastikan pakaian terlihat jelas tanpa bayangan gelap atau silau.'
+                      : 'Make sure the garment is clearly lit without harsh shadows or glare.',
+                ),
+                const SizedBox(height: 14),
+                _GuidePointRow(
+                  icon: Icons.fit_screen_outlined,
+                  title: isId
+                      ? 'Jarak Ideal (Pas di Bingkai)'
+                      : 'Ideal Distance (Fit in Frame)',
+                  description: isId
+                      ? 'Jangan terlalu jauh atau terlalu dekat; pastikan seluruh pakaian masuk utuh di dalam kotak panduan.'
+                      : 'Not too far or too close; fit the entire garment inside the guide frame.',
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: palette.action,
+                      foregroundColor: palette.onAction,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: AppRadius.panel,
+                      ),
+                    ),
+                    child: Text(
+                      isId ? 'Mengerti, Mulai Scan' : 'Got It, Start Scanning',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   void dispose() {
@@ -327,7 +441,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _TopBar(title: 'Add New Item'),
+                    _TopBar(title: 'Add New Item', onHelp: _showScanGuideSheet),
                     const SizedBox(height: 16),
                     _ScanCard(
                       photo: _photo,
@@ -487,9 +601,10 @@ class _ScanScreenState extends State<ScanScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title});
+  const _TopBar({required this.title, this.onHelp});
 
   final String title;
+  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -497,7 +612,7 @@ class _TopBar extends StatelessWidget {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Kembali',
+          tooltip: isIndonesian ? 'Kembali' : 'Back',
           // Inside the shell there is no route to pop: back means home.
           onPressed: () => navEmbedded(context)
               ? openNavDestination(context, 0)
@@ -515,6 +630,67 @@ class _TopBar extends StatelessWidget {
             title,
             style: Theme.of(context).textTheme.titleLarge!
                 .copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (onHelp != null)
+          IconButton(
+            tooltip: isIndonesian ? 'Panduan foto' : 'Photo guide',
+            onPressed: onHelp,
+            icon: const Icon(Icons.help_outline_rounded, size: 22),
+            color: palette.ink,
+            style: IconButton.styleFrom(
+              backgroundColor: palette.sheet,
+              minimumSize: const Size(44, 44),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _GuidePointRow extends StatelessWidget {
+  const _GuidePointRow({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: palette.action.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: palette.action, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleSmall!
+                    .copyWith(fontWeight: FontWeight.w600, color: palette.ink),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                style: Theme.of(context).textTheme.bodySmall!
+                    .copyWith(color: palette.inkMuted, height: 1.35),
+              ),
+            ],
           ),
         ),
       ],
@@ -545,6 +721,9 @@ class _ScanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final image = box == null ? (cutoutPng ?? photo) : photo;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final isId = isIndonesian;
 
     return Container(
       height: 306,
@@ -568,7 +747,13 @@ class _ScanCard extends StatelessWidget {
                   )
                 : _BoxedPhoto(photo: image, aspect: photoAspect, box: box),
           ),
-          if (photo != null) const CustomPaint(painter: _CornerGuides()),
+          CustomPaint(
+            painter: _CornerGuides(
+              color: photo != null
+                  ? Colors.white70
+                  : palette.inkMuted.withValues(alpha: 0.45),
+            ),
+          ),
           Align(
             alignment: Alignment.topCenter,
             child: Container(
@@ -595,6 +780,62 @@ class _ScanCard extends StatelessWidget {
               ),
             ),
           ),
+          if (photo == null || isLandscape)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8, left: 8, right: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: isLandscape
+                      ? const Color(0xFFFFF4E5)
+                      : palette.sheet.withValues(alpha: 0.92),
+                  borderRadius: AppRadius.pill,
+                  border: isLandscape
+                      ? Border.all(color: const Color(0xFFF59E0B))
+                      : null,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isLandscape
+                          ? Icons.screen_rotation_outlined
+                          : Icons.wb_sunny_outlined,
+                      size: 13,
+                      color: isLandscape
+                          ? const Color(0xFFB45309)
+                          : palette.ink,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        isLandscape
+                            ? (isId
+                                  ? 'Posisikan HP secara potret (tegak) untuk hasil scan terbaik'
+                                  : 'Hold phone upright (portrait) for best scan results')
+                            : (isId
+                                  ? 'Pastikan cahaya terang & seluruh pakaian masuk di dalam bingkai'
+                                  : 'Ensure bright lighting & fit the entire garment inside the frame'),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isLandscape
+                              ? const Color(0xFFB45309)
+                              : palette.ink,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -603,12 +844,14 @@ class _ScanCard extends StatelessWidget {
 
 /// Four L-shaped brackets, as drawn in the scanning mockup.
 class _CornerGuides extends CustomPainter {
-  const _CornerGuides();
+  const _CornerGuides({this.color = Colors.white70});
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white70
+      ..color = color
       ..strokeWidth = 3
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;

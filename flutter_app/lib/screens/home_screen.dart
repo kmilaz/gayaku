@@ -88,160 +88,126 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: palette.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const GreetingHeader(),
-                    const SizedBox(height: 20),
-                    Text(
-                      "Today's Look",
-                      style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 24,
-                        height: 30 / 24,
-                        fontWeight: FontWeight.bold,
-                        color: palette.ink,
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, langCode, _) {
+        final isId = langCode == 'id';
+        return Scaffold(
+          backgroundColor: palette.canvas,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 84),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const GreetingHeader(),
+                            const SizedBox(height: 20),
+                            Text(
+                              "Today's Look",
+                              style: GoogleFonts.bricolageGrotesque(
+                                fontSize: 24,
+                                height: 30 / 24,
+                                fontWeight: FontWeight.bold,
+                                color: palette.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            const TodaysLookSection(),
+                            const SizedBox(height: 20),
+                            QuickActions(
+                              onFavoriteTap: () => openNavDestination(
+                                context,
+                                1,
+                                initialTab: 1,
+                                initialFavoritesOnly: true,
+                              ),
+                              onPlannerTap: () =>
+                                  openNavDestination(context, 3),
+                            ),
+                            const SizedBox(height: 20),
+                            const RecentlyAdded(),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    const TodaysLookSection(),
-                    const SizedBox(height: 20),
-                    _buildAiStylistCard(context, palette),
-                    const SizedBox(height: 20),
-                    QuickActions(
-                      onFavoriteTap: () => openNavDestination(
-                        context,
-                        1,
-                        initialTab: 1,
-                        initialFavoritesOnly: true,
+                      Positioned(
+                        right: 20,
+                        bottom: 16,
+                        child: _buildFloatingAiOrb(context, palette, isId),
                       ),
-                      onPlannerTap: () => openNavDestination(context, 3),
-                    ),
-                    const SizedBox(height: 20),
-                    const RecentlyAdded(),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                if (widget.showNav)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: HomeBottomNav(
+                      currentIndex: 0,
+                      onTap: (index) => openNavDestination(context, index),
+                    ),
+                  ),
+              ],
             ),
-            if (widget.showNav)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: HomeBottomNav(
-                  currentIndex: 0,
-                  onTap: (index) => openNavDestination(context, index),
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildAiStylistCard(BuildContext context, AppPalette palette) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: palette.sheet,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: palette.action.withValues(alpha: 0.2),
-          width: 1.2,
+  Widget _buildFloatingAiOrb(
+    BuildContext context,
+    AppPalette palette,
+    bool isId,
+  ) {
+    return Tooltip(
+      message: isId ? 'Tanya Gaya' : 'Style Studio',
+      child: Material(
+        key: const ValueKey('ai-stylist-orb'),
+        color: palette.action,
+        borderRadius: AppRadius.pill,
+        elevation: 4,
+        shadowColor: Colors.black.withValues(alpha: 0.22),
+        child: InkWell(
+          borderRadius: AppRadius.pill,
+          onTap: () {
+            Navigator.of(context).push(
+              PageRouteBuilder<void>(
+                transitionDuration: const Duration(milliseconds: 260),
+                reverseTransitionDuration: const Duration(milliseconds: 220),
+                pageBuilder: (_, animation, _) => FadeTransition(
+                  opacity: animation,
+                  child: const AiStylistChatScreen(),
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.checkroom_rounded,
+                  color: palette.onAction,
+                  size: 19,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isId ? 'Tanya Gaya' : 'Style Studio',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.onAction,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: palette.action.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.auto_awesome,
-                  color: palette.action,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'AI Stylist GAYAKU',
-                  style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: palette.ink,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: palette.accent.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'TANYA GAYA',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: palette.accentInk,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          // Search / Prompt input button
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AiStylistChatScreen()),
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: palette.canvas,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: palette.surfaceMuted),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      "Tanya AI: 'Outfit wisuda, ngampus, atau kondangan'...",
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: palette.inkMuted),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(Icons.send_rounded, color: palette.action, size: 18),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Colour tokens for one mode.
 ///
@@ -249,12 +250,45 @@ abstract final class AppMotion {
 
 // --- STATE GLOBAL REAKTIF UNTUK PREFERENCES ---
 final ValueNotifier<ThemeMode> globalThemeMode = ValueNotifier<ThemeMode>(
-  ThemeMode.dark,
+  ThemeMode.light,
 );
 final ValueNotifier<String> globalLanguage = ValueNotifier<String>('id');
 final ValueNotifier<bool> globalNotificationsEnabled = ValueNotifier<bool>(
   true,
 );
+
+const String appThemeModePrefsKey = 'app_theme_mode';
+
+/// Loads the persisted theme mode (`'light'` or `'dark'`) from SharedPreferences.
+/// Defaults to [ThemeMode.light] when no preference has been saved yet.
+Future<void> initGlobalThemeMode() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(appThemeModePrefsKey);
+    if (saved == 'dark') {
+      globalThemeMode.value = ThemeMode.dark;
+    } else if (saved == 'light') {
+      globalThemeMode.value = ThemeMode.light;
+    }
+  } catch (_) {
+    // Ignore storage errors in unmocked test environments.
+  }
+}
+
+/// Updates [globalThemeMode] and persists the selection to SharedPreferences.
+Future<void> setGlobalThemeMode(ThemeMode mode) async {
+  final normalized = mode == ThemeMode.dark ? ThemeMode.dark : ThemeMode.light;
+  globalThemeMode.value = normalized;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      appThemeModePrefsKey,
+      normalized == ThemeMode.dark ? 'dark' : 'light',
+    );
+  } catch (_) {
+    // Ignore storage errors in unmocked test environments.
+  }
+}
 
 /// True when the active UI language is Indonesian. Screens read this
 /// instead of comparing the language code themselves.

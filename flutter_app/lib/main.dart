@@ -102,6 +102,8 @@ Future<void> main() async {
   // so the home and wardrobe screens never flash an empty catalog.
   await initWardrobeStore(userId: client?.auth.currentUser?.id);
 
+  await initGlobalThemeMode();
+
   bool hasSeenOnboarding = true;
   try {
     final prefs = await SharedPreferences.getInstance();

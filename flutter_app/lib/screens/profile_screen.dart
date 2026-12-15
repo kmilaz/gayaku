@@ -767,9 +767,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         value: isDark,
                         activeThumbColor: palette.accent,
                         onChanged: (val) {
-                          globalThemeMode.value = val
-                              ? ThemeMode.dark
-                              : ThemeMode.light;
+                          setGlobalThemeMode(
+                            val ? ThemeMode.dark : ThemeMode.light,
+                          );
                           showSuccessSnackBar(
                             context,
                             isId

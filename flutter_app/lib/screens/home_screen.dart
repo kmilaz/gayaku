@@ -108,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             const GreetingHeader(),
                             const SizedBox(height: 20),
                             Text(
-                              "Today's Look",
+                              isId ? 'Tampilan Hari Ini' : "Today's Look",
                               style: GoogleFonts.bricolageGrotesque(
                                 fontSize: 24,
                                 height: 30 / 24,

@@ -102,146 +102,226 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final palette = AppColors.of(context);
     final canPop = Navigator.of(context).canPop();
 
-    return Scaffold(
-      backgroundColor: palette.canvas,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // --- TOP HEADER: Segmented Progress Bar & Navigation Row ---
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Top Segmented Progress Bar (4 segments)
-                  Row(
-                    children: List.generate(_totalPages, (index) {
-                      final isCompletedOrActive = index <= _currentPage;
-                      return Expanded(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                          height: 3.5,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          decoration: BoxDecoration(
-                            color: isCompletedOrActive
-                                ? palette.action
-                                : palette.inkMuted.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Header Action Row: Back button (if canPop) & Lewati Button
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, langCode, _) {
+        final isId = langCode == 'id';
+        return Scaffold(
+          backgroundColor: palette.canvas,
+          body: SafeArea(
+            child: Column(
+              children: [
+                // --- TOP HEADER: Segmented Progress Bar & Navigation Row ---
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (canPop)
-                        IconButton(
-                          icon: Icon(Icons.arrow_back, color: palette.ink),
-                          tooltip: 'Kembali',
-                          onPressed: () => Navigator.of(context).pop(),
-                        )
-                      else
-                        const SizedBox(width: 44, height: 40),
-                      if (_currentPage < _totalPages - 1)
-                        TextButton(
-                          onPressed: _finishOnboarding,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                      // Top Segmented Progress Bar (4 segments)
+                      Row(
+                        children: List.generate(_totalPages, (index) {
+                          final isCompletedOrActive = index <= _currentPage;
+                          return Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                              height: 3.5,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                color: isCompletedOrActive
+                                    ? palette.action
+                                    : palette.inkMuted.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(
-                            'Lewati',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: palette.inkMuted,
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Header Action Row: Back (if canPop), ID|EN pill, and Skip/Lewati
+                      Row(
+                        children: [
+                          if (canPop)
+                            IconButton(
+                              icon: Icon(Icons.arrow_back, color: palette.ink),
+                              tooltip: isId ? 'Kembali' : 'Back',
+                              onPressed: () => Navigator.of(context).pop(),
                             ),
-                          ),
-                        )
-                      else
-                        const SizedBox(width: 44, height: 40),
+                          _buildLanguagePill(palette, isId),
+                          const Spacer(),
+                          if (_currentPage < _totalPages - 1)
+                            TextButton(
+                              onPressed: _finishOnboarding,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                isId ? 'Lewati' : 'Skip',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.inkMuted,
+                                ),
+                              ),
+                            )
+                          else
+                            const SizedBox(width: 44, height: 36),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
+                ),
 
-            // --- PAGEVIEW AREA (Illustration + Text Balanced Proportion) ---
-            Expanded(
-              child: PageView(
-                controller: _pageController,
-                onPageChanged: (page) => setState(() => _currentPage = page),
-                children: [
-                  _buildSlide(
-                    palette: palette,
-                    stepBadge: 'Langkah 1',
-                    title: 'Scan & Tambah Pakaian',
-                    description: 'Tekan tombol Scan di navigasi bawah untuk foto atau unggah pakaian, lalu tentukan kategori, warna, dan formalitasnya.',
-                    visual: _buildScanVisual(palette),
+                // --- PAGEVIEW AREA (Illustration + Text Balanced Proportion) ---
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    onPageChanged: (page) =>
+                        setState(() => _currentPage = page),
+                    children: [
+                      _buildSlide(
+                        palette: palette,
+                        stepBadge: isId ? 'Langkah 1' : 'Step 1',
+                        title: isId
+                            ? 'Scan & Tambah Pakaian'
+                            : 'Scan & Add Garments',
+                        description: isId
+                            ? 'Tekan tombol Scan di navigasi bawah untuk foto atau unggah pakaian, lalu tentukan kategori, warna, dan formalitasnya.'
+                            : 'Tap the Scan button on the bottom bar to snap or upload your clothes, then set their category, color, and formality.',
+                        visual: _buildScanVisual(palette, isId),
+                      ),
+                      _buildSlide(
+                        palette: palette,
+                        stepBadge: isId ? 'Langkah 2' : 'Step 2',
+                        title: isId
+                            ? 'Rekomendasi Padu Padan'
+                            : 'Smart Outfit Matching',
+                        description: isId
+                            ? 'Buka detail pakaian di Wardrobe. Sistem otomatis mencocokkan harmoni warna & acara, cukup tekan Simpan Kombinasi.'
+                            : 'Open any garment in your Wardrobe. The app matches color harmony and occasion automatically—just tap Save Combination.',
+                        visual: _buildMatchVisual(palette, isId),
+                      ),
+                      _buildSlide(
+                        palette: palette,
+                        stepBadge: isId ? 'Langkah 3' : 'Step 3',
+                        title: isId
+                            ? 'Favorit & Jadwal Mingguan'
+                            : 'Favorites & Weekly Planner',
+                        description: isId
+                            ? 'Tandai kombinasi sebagai Favorit dan jadwalkan di Planner agar muncul otomatis di kartu Today\'s Look setiap hari.'
+                            : 'Mark outfits as Favorites and schedule them in Planner so they appear on Today\'s Look every morning.',
+                        visual: _buildPlannerVisual(palette, isId),
+                      ),
+                      _buildSlide(
+                        palette: palette,
+                        stepBadge: isId ? 'Langkah 4' : 'Step 4',
+                        title: isId
+                            ? 'Alur Cepat Siap Pakai'
+                            : 'Quick Daily Workflow',
+                        description: isId
+                            ? 'Tiga langkah mudah untuk penampilan rapi setiap hari tanpa bingung memilih pakaian.'
+                            : 'Three simple steps for a sharp, coordinated look every day without the guesswork.',
+                        visual: _buildQuickWorkflowVisual(palette, isId),
+                      ),
+                    ],
                   ),
-                  _buildSlide(
-                    palette: palette,
-                    stepBadge: 'Langkah 2',
-                    title: 'Rekomendasi Padu Padan',
-                    description: 'Buka detail pakaian di Wardrobe. Sistem otomatis mencocokkan harmoni warna & acara, cukup tekan Simpan Kombinasi.',
-                    visual: _buildMatchVisual(palette),
-                  ),
-                  _buildSlide(
-                    palette: palette,
-                    stepBadge: 'Langkah 3',
-                    title: 'Favorit & Jadwal Mingguan',
-                    description: 'Tandai kombinasi sebagai Favorit dan jadwalkan di Planner agar muncul otomatis di kartu Today\'s Look setiap hari.',
-                    visual: _buildPlannerVisual(palette),
-                  ),
-                  _buildSlide(
-                    palette: palette,
-                    stepBadge: 'Langkah 4',
-                    title: 'Alur Cepat Siap Pakai',
-                    description: 'Tiga langkah mudah untuk penampilan rapi setiap hari tanpa bingung memilih pakaian.',
-                    visual: _buildQuickWorkflowVisual(palette),
-                  ),
-                ],
-              ),
-            ),
+                ),
 
-            // --- BOTTOM ACTION BUTTON (Mulai / Lanjut) ---
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: palette.action,
-                    foregroundColor: palette.onAction,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: AppRadius.field,
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: _nextPage,
-                  child: Text(
-                    _currentPage == _totalPages - 1
-                        ? 'Mulai & Masuk Akun'
-                        : 'Lanjut',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                // --- BOTTOM ACTION BUTTON (Mulai / Lanjut) ---
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.action,
+                        foregroundColor: palette.onAction,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadius.field,
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: _nextPage,
+                      child: Text(
+                        _currentPage == _totalPages - 1
+                            ? (isId
+                                  ? 'Mulai & Masuk Akun'
+                                  : 'Get Started & Sign In')
+                            : (isId ? 'Lanjut' : 'Next'),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLanguagePill(AppPalette palette, bool isId) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: AppRadius.pill,
+        border: Border.all(color: palette.inkMuted.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildLanguagePillOption(
+            palette: palette,
+            label: 'ID',
+            selected: isId,
+            onTap: () => setGlobalLanguage('id'),
+          ),
+          _buildLanguagePillOption(
+            palette: palette,
+            label: 'EN',
+            selected: !isId,
+            onTap: () => setGlobalLanguage('en'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLanguagePillOption({
+    required AppPalette palette,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: AppMotion.state,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? palette.action : Colors.transparent,
+          borderRadius: AppRadius.pill,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? palette.onAction : palette.inkMuted,
+          ),
         ),
       ),
     );
@@ -332,7 +412,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   // --- SLIDE 1: Scan & Tambah Pakaian ---
   // Miniatur Bottom Navigation Bar GAYAKU + Pulsing Scan Button + 4 Floating Pills
-  Widget _buildScanVisual(AppPalette palette) {
+  Widget _buildScanVisual(AppPalette palette, bool isId) {
     return AnimatedBuilder(
       animation: Listenable.merge([_floatAnimation, _pulseScale]),
       builder: (context, child) {
@@ -367,7 +447,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: _buildFloatingPill(
                   palette,
                   icon: Icons.checkroom_outlined,
-                  label: 'Atasan (Tops)',
+                  label: isId ? 'Atasan (Tops)' : 'Tops',
                 ),
               ),
 
@@ -389,7 +469,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: _buildFloatingPill(
                   palette,
                   icon: Icons.star_rounded,
-                  label: 'Formalitas: 4/5',
+                  label: isId ? 'Formalitas: 4/5' : 'Formality: 4/5',
                 ),
               ),
 
@@ -400,7 +480,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: _buildFloatingPill(
                   palette,
                   icon: Icons.event_outlined,
-                  label: 'Kerja & Santai',
+                  label: isId ? 'Kerja & Santai' : 'Work & Casual',
                 ),
               ),
 
@@ -427,7 +507,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Ketuk Scan',
+                        isId ? 'Ketuk Scan' : 'Tap Scan',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -467,15 +547,25 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildMiniNavItem(
-                        palette,
-                        icon: Icons.home_outlined,
-                        label: 'Home',
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _buildMiniNavItem(
+                            palette,
+                            icon: Icons.home_outlined,
+                            label: 'Home',
+                          ),
+                        ),
                       ),
-                      _buildMiniNavItem(
-                        palette,
-                        icon: Icons.checkroom_outlined,
-                        label: 'Lemari',
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _buildMiniNavItem(
+                            palette,
+                            icon: Icons.checkroom_outlined,
+                            label: isId ? 'Lemari' : 'Wardrobe',
+                          ),
+                        ),
                       ),
 
                       // Center Red Scan Button with Pulse Ring
@@ -526,15 +616,25 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         ),
                       ),
 
-                      _buildMiniNavItem(
-                        palette,
-                        icon: Icons.calendar_month_outlined,
-                        label: 'Jadwal',
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _buildMiniNavItem(
+                            palette,
+                            icon: Icons.calendar_month_outlined,
+                            label: isId ? 'Jadwal' : 'Planner',
+                          ),
+                        ),
                       ),
-                      _buildMiniNavItem(
-                        palette,
-                        icon: Icons.person_outline_rounded,
-                        label: 'Profil',
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _buildMiniNavItem(
+                            palette,
+                            icon: Icons.person_outline_rounded,
+                            label: isId ? 'Profil' : 'Profile',
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -549,7 +649,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   // --- SLIDE 2: Rekomendasi Padu Padan ---
   // Floating 94% Badge + Sparkles + Outfit Trio + Simpan Kombinasi
-  Widget _buildMatchVisual(AppPalette palette) {
+  Widget _buildMatchVisual(AppPalette palette, bool isId) {
     return AnimatedBuilder(
       animation: _floatAnimation,
       builder: (context, child) {
@@ -584,7 +684,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: _buildFloatingPill(
                   palette,
                   icon: Icons.auto_awesome_rounded,
-                  label: 'Harmoni Warna',
+                  label: isId ? 'Harmoni Warna' : 'Color Harmony',
                   highlight: true,
                 ),
               ),
@@ -596,7 +696,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 child: _buildFloatingPill(
                   palette,
                   icon: Icons.tune_rounded,
-                  label: 'Formalitas Seimbang',
+                  label: isId ? 'Formalitas Seimbang' : 'Balanced Formality',
                 ),
               ),
 
@@ -628,19 +728,19 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           _buildOutfitPreviewBox(
                             palette,
                             Icons.dry_cleaning_outlined,
-                            'Atasan',
+                            isId ? 'Atasan' : 'Tops',
                           ),
                           Icon(Icons.add, color: palette.inkMuted, size: 16),
                           _buildOutfitPreviewBox(
                             palette,
                             Icons.accessibility_new_rounded,
-                            'Bawahan',
+                            isId ? 'Bawahan' : 'Bottoms',
                           ),
                           Icon(Icons.add, color: palette.inkMuted, size: 16),
                           _buildOutfitPreviewBox(
                             palette,
                             Icons.roller_skating_outlined,
-                            'Sepatu',
+                            isId ? 'Sepatu' : 'Shoes',
                           ),
                         ],
                       ),
@@ -668,7 +768,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'Simpan Kombinasi',
+                                isId ? 'Simpan Kombinasi' : 'Save Combination',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -707,17 +807,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       ),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.check_circle_outline,
                         color: Color(0xFF1E5631),
                         size: 15,
                       ),
-                      SizedBox(width: 6),
+                      const SizedBox(width: 6),
                       Text(
-                        '94% Harmoni Sempurna',
+                        isId ? '94% Harmoni Sempurna' : '94% Perfect Harmony',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -737,7 +837,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   // --- SLIDE 3: Favorit & Jadwal Mingguan ---
   // Stacked Card Depth + Active Day 'Sen' + Today's Look + Floating Heart
-  Widget _buildPlannerVisual(AppPalette palette) {
+  Widget _buildPlannerVisual(AppPalette palette, bool isId) {
     return AnimatedBuilder(
       animation: _floatAnimation,
       builder: (context, child) {
@@ -806,13 +906,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _buildDayBadge(palette, 'Sen', isSelected: true),
-                          _buildDayBadge(palette, 'Sel'),
-                          _buildDayBadge(palette, 'Rab'),
-                          _buildDayBadge(palette, 'Kam'),
-                          _buildDayBadge(palette, 'Jum'),
-                          _buildDayBadge(palette, 'Sab'),
-                          _buildDayBadge(palette, 'Min'),
+                          _buildDayBadge(
+                            palette,
+                            isId ? 'Sen' : 'Mon',
+                            isSelected: true,
+                          ),
+                          _buildDayBadge(palette, isId ? 'Sel' : 'Tue'),
+                          _buildDayBadge(palette, isId ? 'Rab' : 'Wed'),
+                          _buildDayBadge(palette, isId ? 'Kam' : 'Thu'),
+                          _buildDayBadge(palette, isId ? 'Jum' : 'Fri'),
+                          _buildDayBadge(palette, isId ? 'Sab' : 'Sat'),
+                          _buildDayBadge(palette, isId ? 'Min' : 'Sun'),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -848,7 +952,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    "Today's Look (Senin)",
+                                    isId
+                                        ? "Today's Look (Senin)"
+                                        : "Today's Look (Monday)",
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
@@ -856,7 +962,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                     ),
                                   ),
                                   Text(
-                                    'Setelan Kantor Kasual • Rencana Hari Ini',
+                                    isId
+                                        ? 'Setelan Kantor Kasual • Rencana Hari Ini'
+                                        : 'Casual Office Look • Planned Today',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -908,7 +1016,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       Icon(Icons.favorite, color: palette.action, size: 14),
                       const SizedBox(width: 4),
                       Text(
-                        'Favorit',
+                        isId ? 'Favorit' : 'Favorites',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -928,7 +1036,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   // --- SLIDE 4: Alur Cepat Siap Pakai ---
   // Staggered Steps 1, 2, 3 with Glowing Connecting Line
-  Widget _buildQuickWorkflowVisual(AppPalette palette) {
+  Widget _buildQuickWorkflowVisual(AppPalette palette, bool isId) {
     return AnimatedBuilder(
       animation: _floatAnimation,
       builder: (context, child) {
@@ -1014,24 +1122,32 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             palette,
                             stepNumber: '1',
                             icon: Icons.add_a_photo_outlined,
-                            title: 'Input Pakaian',
-                            subtitle: 'Foto dan simpan ke lemari digital',
+                            title: isId ? 'Input Pakaian' : 'Add Garments',
+                            subtitle: isId
+                                ? 'Foto dan simpan ke lemari digital'
+                                : 'Snap & save to your digital wardrobe',
                           ),
                           const SizedBox(height: 12),
                           _buildWorkflowStep(
                             palette,
                             stepNumber: '2',
                             icon: Icons.auto_awesome_outlined,
-                            title: 'Pilih Rekomendasi',
-                            subtitle: 'Padu padan warna cerdas otomatis',
+                            title: isId ? 'Pilih Rekomendasi' : 'Pick a Match',
+                            subtitle: isId
+                                ? 'Padu padan warna cerdas otomatis'
+                                : 'Smart automatic color pairing',
                           ),
                           const SizedBox(height: 12),
                           _buildWorkflowStep(
                             palette,
                             stepNumber: '3',
                             icon: Icons.calendar_today_outlined,
-                            title: 'Jadwalkan Outfit',
-                            subtitle: 'Siap pakai di Today\'s Look setiap pagi',
+                            title: isId
+                                ? 'Jadwalkan Outfit'
+                                : 'Schedule Outfit',
+                            subtitle: isId
+                                ? 'Siap pakai di Today\'s Look setiap pagi'
+                                : 'Ready in Today\'s Look every morning',
                           ),
                         ],
                       ),

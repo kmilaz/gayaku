@@ -275,6 +275,21 @@ Future<void> initGlobalThemeMode() async {
   }
 }
 
+const String appLanguagePrefsKey = 'app_language';
+
+/// Loads the persisted language (`'id'` or `'en'`) from SharedPreferences.
+Future<void> initGlobalLanguage() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(appLanguagePrefsKey);
+    if (saved == 'id' || saved == 'en') {
+      globalLanguage.value = saved!;
+    }
+  } catch (_) {
+    // Ignore storage errors in unmocked test environments.
+  }
+}
+
 /// Updates [globalThemeMode] and persists the selection to SharedPreferences.
 Future<void> setGlobalThemeMode(ThemeMode mode) async {
   final normalized = mode == ThemeMode.dark ? ThemeMode.dark : ThemeMode.light;
@@ -285,6 +300,18 @@ Future<void> setGlobalThemeMode(ThemeMode mode) async {
       appThemeModePrefsKey,
       normalized == ThemeMode.dark ? 'dark' : 'light',
     );
+  } catch (_) {
+    // Ignore storage errors in unmocked test environments.
+  }
+}
+
+/// Updates [globalLanguage] and persists the selection to SharedPreferences.
+Future<void> setGlobalLanguage(String code) async {
+  final normalized = code == 'en' ? 'en' : 'id';
+  globalLanguage.value = normalized;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(appLanguagePrefsKey, normalized);
   } catch (_) {
     // Ignore storage errors in unmocked test environments.
   }

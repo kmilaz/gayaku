@@ -313,7 +313,7 @@ void main() {
         await tester.pump();
 
         expect(find.text('TANYA GAYA'), findsNothing);
-        expect(find.text('Quick Actions'), findsOneWidget);
+        expect(find.text('Aksi Cepat'), findsOneWidget);
         expect(find.byKey(const ValueKey('ai-stylist-orb')), findsOneWidget);
 
         await tester.tap(find.byKey(const ValueKey('ai-stylist-orb')));

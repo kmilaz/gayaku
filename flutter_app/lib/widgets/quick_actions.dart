@@ -17,39 +17,45 @@ class QuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Quick Actions',
-          style: GoogleFonts.bricolageGrotesque(
-            fontSize: 24,
-            height: 30 / 24,
-            fontWeight: FontWeight.bold,
-            color: palette.ink,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
+    return ValueListenableBuilder<String>(
+      valueListenable: globalLanguage,
+      builder: (context, langCode, _) {
+        final isId = langCode == 'id';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: _QuickActionCard(
-                label: 'Your Favorite',
-                icon: Icons.favorite_outline,
-                onTap: onFavoriteTap,
+            Text(
+              isId ? 'Aksi Cepat' : 'Quick Actions',
+              style: GoogleFonts.bricolageGrotesque(
+                fontSize: 24,
+                height: 30 / 24,
+                fontWeight: FontWeight.bold,
+                color: palette.ink,
               ),
             ),
-            SizedBox(width: 12),
-            Expanded(
-              child: _QuickActionCard(
-                label: 'Plan Week',
-                icon: Icons.calendar_month_outlined,
-                onTap: onPlannerTap,
-              ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickActionCard(
+                    label: isId ? 'Favoritmu' : 'Your Favorite',
+                    icon: Icons.favorite_outline,
+                    onTap: onFavoriteTap,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _QuickActionCard(
+                    label: isId ? 'Atur Jadwal' : 'Plan Week',
+                    icon: Icons.calendar_month_outlined,
+                    onTap: onPlannerTap,
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 }

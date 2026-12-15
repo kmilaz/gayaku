@@ -27,7 +27,7 @@ void main() {
     // No demo name and no stock garments: the header and the strips follow the
     // signed-in account.
     expect(find.text('Isabella'), findsNothing);
-    expect(find.text("Today's Look"), findsOneWidget);
+    expect(find.text('Tampilan Hari Ini'), findsOneWidget);
     expect(find.text('Belum ada rencana untuk hari ini.'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -37,8 +37,8 @@ void main() {
       ),
       findsNothing,
     );
-    expect(find.text('Quick Actions'), findsOneWidget);
-    expect(find.text('Recently Added'), findsNothing);
+    expect(find.text('Aksi Cepat'), findsOneWidget);
+    expect(find.text('Baru Ditambahkan'), findsNothing);
   });
 
   testWidgets('Your Favorite opens Wardrobe favorites', (
@@ -49,8 +49,8 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
-    await tester.ensureVisible(find.text('Your Favorite'));
-    await tester.tap(find.text('Your Favorite'));
+    await tester.ensureVisible(find.text('Favoritmu'));
+    await tester.tap(find.text('Favoritmu'));
     await tester.pumpAndSettle();
 
     expect(find.byType(WardrobeScreen), findsOneWidget);

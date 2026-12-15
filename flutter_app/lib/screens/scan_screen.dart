@@ -262,7 +262,11 @@ class _ScanScreenState extends State<ScanScreen> {
     } on ScanFailure catch (failure) {
       _fail(failure.message);
     } on Exception {
-      _fail('Foto gagal dibuka. Coba pilih foto lain.');
+      _fail(
+        isIndonesian
+            ? 'Foto gagal dibuka. Coba pilih foto lain.'
+            : 'Failed to open photo. Please choose another one.',
+      );
     }
   }
 
@@ -287,7 +291,11 @@ class _ScanScreenState extends State<ScanScreen> {
       // the logs, show the user something honest.
       debugPrint('Scan failed: $error');
       debugPrint('$stack');
-      _fail('Pemindaian gagal. Coba lagi.');
+      _fail(
+        isIndonesian
+            ? 'Pemindaian gagal. Coba lagi.'
+            : 'Scan failed. Please try again.',
+      );
     }
   }
 
@@ -342,7 +350,12 @@ class _ScanScreenState extends State<ScanScreen> {
       // would tear down the only route (black screen, and the next back press
       // leaves the app). Hand the user back to the wardrobe instead.
       if (mounted) {
-        showSuccessSnackBar(context, '$label tersimpan di Wardrobe');
+        showSuccessSnackBar(
+          context,
+          isIndonesian
+              ? '$label tersimpan di Lemari'
+              : '$label saved to Wardrobe',
+        );
       }
       if (navigator.canPop()) {
         navigator.pop();
@@ -351,7 +364,13 @@ class _ScanScreenState extends State<ScanScreen> {
       }
     } on FileSystemException {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Gagal menyimpan gambar potongan.')),
+        SnackBar(
+          content: Text(
+            isIndonesian
+                ? 'Gagal menyimpan gambar potongan.'
+                : 'Failed to save cutout image.',
+          ),
+        ),
       );
     } on WardrobeException catch (e) {
       // Backend menolak (RLS, sesi habis): jangan pura-pura tersimpan.
@@ -360,7 +379,13 @@ class _ScanScreenState extends State<ScanScreen> {
       debugPrint('Wardrobe save failed: $error');
       debugPrint('$stack');
       messenger.showSnackBar(
-        const SnackBar(content: Text('Gagal mengunggah dan menyimpan item.')),
+        SnackBar(
+          content: Text(
+            isIndonesian
+                ? 'Gagal mengunggah dan menyimpan item.'
+                : 'Failed to upload and save item.',
+          ),
+        ),
       );
     }
   }
@@ -378,8 +403,11 @@ class _ScanScreenState extends State<ScanScreen> {
       backgroundColor: AppColors.of(context).sheet,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheet),
       builder: (context) => _OptionSheet<String>(
-        title: 'Pilih category',
-        options: [for (final slot in wardrobeSlots) (label: slot, value: slot)],
+        title: isIndonesian ? 'Pilih kategori' : 'Select category',
+        options: [
+          for (final slot in wardrobeSlots)
+            (label: wardrobeCategoryLabel(slot), value: slot),
+        ],
         selected: draft.category,
       ),
     );
@@ -394,7 +422,7 @@ class _ScanScreenState extends State<ScanScreen> {
       backgroundColor: AppColors.of(context).sheet,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.sheet),
       builder: (context) => _OptionSheet<(String, Color)>(
-        title: 'Pilih warna',
+        title: isIndonesian ? 'Pilih warna' : 'Select color',
         options: [
           for (final (name, color) in colorNames)
             (label: name, value: (name, color)),
@@ -441,7 +469,10 @@ class _ScanScreenState extends State<ScanScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _TopBar(title: 'Add New Item', onHelp: _showScanGuideSheet),
+                    _TopBar(
+                      title: isIndonesian ? 'Tambah Item Baru' : 'Add New Item',
+                      onHelp: _showScanGuideSheet,
+                    ),
                     const SizedBox(height: 16),
                     _ScanCard(
                       photo: _photo,
@@ -469,13 +500,15 @@ class _ScanScreenState extends State<ScanScreen> {
                       children: [
                         _PickButton(
                           icon: Icons.photo_camera_outlined,
-                          tooltip: 'Ambil foto',
+                          tooltip: isIndonesian ? 'Ambil foto' : 'Take photo',
                           onTap: () => _capture(ImageSource.camera),
                         ),
                         const SizedBox(width: 16),
                         _PickButton(
                           icon: Icons.photo_library_outlined,
-                          tooltip: 'Pilih dari galeri',
+                          tooltip: isIndonesian
+                              ? 'Pilih dari galeri'
+                              : 'Choose from gallery',
                           onTap: () => _capture(ImageSource.gallery),
                         ),
                       ],
@@ -491,7 +524,9 @@ class _ScanScreenState extends State<ScanScreen> {
                         const SizedBox(height: 10),
                       ],
                       Text(
-                        'AI DETECTED DETAILS',
+                        isIndonesian
+                            ? 'DETAIL TERDETEKSI AI'
+                            : 'AI DETECTED DETAILS',
                         style: Theme.of(context).textTheme.labelSmall!.copyWith(
                           letterSpacing: 1.1,
                           color: palette.inkMuted,
@@ -508,14 +543,14 @@ class _ScanScreenState extends State<ScanScreen> {
                           children: [
                             _DetailRow(
                               icon: Icons.checkroom_outlined,
-                              label: 'Category',
-                              value: draft.category,
+                              label: isIndonesian ? 'Kategori' : 'Category',
+                              value: wardrobeCategoryLabel(draft.category),
                               onEdit: _editCategory,
                             ),
                             Divider(height: 1, color: palette.canvas),
                             _DetailRow(
                               icon: Icons.palette_outlined,
-                              label: 'Warna',
+                              label: isIndonesian ? 'Warna' : 'Color',
                               value: draft.colorName,
                               swatch: draft.color,
                               onEdit: _editColor,
@@ -528,7 +563,7 @@ class _ScanScreenState extends State<ScanScreen> {
                         controller: draft.name,
                         style: Theme.of(context).textTheme.bodyMedium,
                         decoration: InputDecoration(
-                          labelText: 'Nama item',
+                          labelText: isIndonesian ? 'Nama item' : 'Item name',
                           filled: true,
                           fillColor: palette.sheet,
                           border: const OutlineInputBorder(
@@ -539,8 +574,9 @@ class _ScanScreenState extends State<ScanScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Terdeteksi: ${draft.result.label} • '
-                        '${(draft.result.confidence * 100).round()}% yakin',
+                        isIndonesian
+                            ? 'Terdeteksi: ${draft.result.label} • ${(draft.result.confidence * 100).round()}% yakin'
+                            : 'Detected: ${draft.result.label} • ${(draft.result.confidence * 100).round()}% confident',
                         style: Theme.of(context).textTheme.labelMedium!
                             .copyWith(color: palette.inkMuted),
                       ),
@@ -550,7 +586,11 @@ class _ScanScreenState extends State<ScanScreen> {
                         child: TextButton.icon(
                           onPressed: _deleteCurrent,
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          label: const Text('Hapus item ini'),
+                          label: Text(
+                            isIndonesian
+                                ? 'Hapus item ini'
+                                : 'Delete this item',
+                          ),
                           style: TextButton.styleFrom(
                             foregroundColor: palette.inkMuted,
                           ),
@@ -571,8 +611,12 @@ class _ScanScreenState extends State<ScanScreen> {
                     icon: const Icon(Icons.check, size: 18),
                     label: Text(
                       _drafts.length == 1
-                          ? 'Simpan ke Wardrobe'
-                          : 'Simpan ${_drafts.length} item',
+                          ? (isIndonesian
+                                ? 'Simpan ke Lemari'
+                                : 'Save to Wardrobe')
+                          : (isIndonesian
+                                ? 'Simpan ${_drafts.length} item'
+                                : 'Save ${_drafts.length} items'),
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: palette.action,
@@ -592,11 +636,21 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   String _status() {
-    if (_error != null) return 'Pemindaian gagal';
-    if (_drafts.length > 1) return '${_drafts.length} pakaian terdeteksi';
-    if (_drafts.length == 1) return 'Pakaian terdeteksi';
-    if (_photo != null) return 'Memindai item...';
-    return 'Siap memindai';
+    if (_error != null) {
+      return isIndonesian ? 'Pemindaian gagal' : 'Scan failed';
+    }
+    if (_drafts.length > 1) {
+      return isIndonesian
+          ? '${_drafts.length} pakaian terdeteksi'
+          : '${_drafts.length} garments detected';
+    }
+    if (_drafts.length == 1) {
+      return isIndonesian ? 'Pakaian terdeteksi' : 'Garment detected';
+    }
+    if (_photo != null) {
+      return isIndonesian ? 'Memindai item...' : 'Scanning item...';
+    }
+    return isIndonesian ? 'Siap memindai' : 'Ready to scan';
   }
 }
 
@@ -1001,7 +1055,10 @@ class _DetailRow extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(onPressed: onEdit, child: const Text('Edit')),
+          TextButton(
+            onPressed: onEdit,
+            child: Text(isIndonesian ? 'Ubah' : 'Edit'),
+          ),
         ],
       ),
     );
@@ -1196,7 +1253,7 @@ class _CarouselBar extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          tooltip: 'Item sebelumnya',
+          tooltip: isIndonesian ? 'Item sebelumnya' : 'Previous item',
           onPressed: onPrevious,
           icon: const Icon(Icons.chevron_left, size: 22),
           color: palette.ink,
@@ -1208,13 +1265,15 @@ class _CarouselBar extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Text(
-            '${index + 1} dari $total',
+            isIndonesian
+                ? '${index + 1} dari $total'
+                : '${index + 1} of $total',
             style: Theme.of(context).textTheme.labelMedium!
                 .copyWith(color: palette.inkMuted),
           ),
         ),
         IconButton(
-          tooltip: 'Item berikutnya',
+          tooltip: isIndonesian ? 'Item berikutnya' : 'Next item',
           onPressed: onNext,
           icon: const Icon(Icons.chevron_right, size: 22),
           color: palette.ink,
@@ -1250,8 +1309,11 @@ class _FlagNote extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Nama "$name" mungkin belum tepat. Kamu tetap bisa menyimpannya, dan '
-              'mengubah nama atau Category-nya nanti di Wardrobe.',
+              isIndonesian
+                  ? 'Nama "$name" mungkin belum tepat. Kamu tetap bisa menyimpannya, dan '
+                        'mengubah nama atau Kategorinya nanti di Lemari.'
+                  : 'The name "$name" might not be exact. You can still save it, and '
+                        'edit its name or Category later in Wardrobe.',
               style: Theme.of(context).textTheme.labelMedium!
                   .copyWith(color: palette.inkMuted),
             ),

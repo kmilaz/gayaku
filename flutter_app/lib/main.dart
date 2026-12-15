@@ -103,6 +103,7 @@ Future<void> main() async {
   await initWardrobeStore(userId: client?.auth.currentUser?.id);
 
   await initGlobalThemeMode();
+  await initGlobalLanguage();
 
   bool hasSeenOnboarding = true;
   try {

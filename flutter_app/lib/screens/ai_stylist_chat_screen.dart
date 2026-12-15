@@ -99,7 +99,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
 
   ChatMessage _buildGreetingMessage() => ChatMessage(
     isUser: false,
-    text: 'Halo! Aku AI Stylist pribadimu. Kamu bisa bebas menanyakan rekomendasi outfit untuk acara apa saja, preferensi warna, atau gaya tertentu (misalnya: wisuda teman, ngampus santai, meeting formal, hingga paduan warna netral). Ceritakan apa yang kamu butuhkan!',
+    text: isIndonesian
+        ? 'Halo! Aku AI Stylist pribadimu. Kamu bisa bebas menanyakan rekomendasi outfit untuk acara apa saja, preferensi warna, atau gaya tertentu (misalnya: wisuda teman, ngampus santai, meeting formal, hingga paduan warna netral). Ceritakan apa yang kamu butuhkan!'
+        : 'Hi! I am your personal AI Stylist. Feel free to ask for outfit recommendations for any occasion, color preference, or style (e.g., graduation, casual campus, formal meeting, or neutral palette). Tell me what you need!',
     timestamp: DateTime.now(),
   );
 
@@ -184,8 +186,12 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
     final mm = dateTime.minute.toString().padLeft(2, '0');
     final timePart = '$hh:$mm';
 
-    if (diffDays == 0) return 'Hari ini • $timePart';
-    if (diffDays == 1) return 'Kemarin • $timePart';
+    if (diffDays == 0) {
+      return isIndonesian ? 'Hari ini • $timePart' : 'Today • $timePart';
+    }
+    if (diffDays == 1) {
+      return isIndonesian ? 'Kemarin • $timePart' : 'Yesterday • $timePart';
+    }
 
     const months = [
       'Jan',
@@ -252,7 +258,7 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Riwayat Obrolan',
+                              isIndonesian ? 'Riwayat Obrolan' : 'Chat History',
                               style: GoogleFonts.bricolageGrotesque(
                                 fontSize: 17,
                                 fontWeight: FontWeight.bold,
@@ -261,7 +267,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                             ),
                           ),
                           Text(
-                            '${_sessions.length} sesi',
+                            isIndonesian
+                                ? '${_sessions.length} sesi'
+                                : '${_sessions.length} sessions',
                             style: TextStyle(
                               fontSize: 12,
                               color: palette.inkMuted,
@@ -286,7 +294,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'Belum ada riwayat obrolan tersimpan.',
+                              isIndonesian
+                                  ? 'Belum ada riwayat obrolan tersimpan.'
+                                  : 'No saved chat history yet.',
                               style: TextStyle(
                                 fontSize: 13.5,
                                 color: palette.inkMuted,
@@ -369,7 +379,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                                           size: 20,
                                           color: palette.inkMuted,
                                         ),
-                                        tooltip: 'Hapus Sesi',
+                                        tooltip: isIndonesian
+                                            ? 'Hapus Sesi'
+                                            : 'Delete Session',
                                         onPressed: () async {
                                           await aiStylistService
                                               .deleteChatSession(session.id);
@@ -478,7 +490,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
         _messages.add(
           ChatMessage(
             isUser: false,
-            text: 'Maaf, terjadi kendala saat memproses permintaanmu. Coba sampaikan gayamu dengan kata kunci acara atau warna ya.',
+            text: isIndonesian
+                ? 'Maaf, terjadi kendala saat memproses permintaanmu. Coba sampaikan gayamu dengan kata kunci acara atau warna ya.'
+                : 'Sorry, something went wrong while processing your request. Try describing your style with an occasion or color keyword.',
             timestamp: DateTime.now(),
           ),
         );
@@ -507,7 +521,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
 
       final outfit = SavedOutfit(
         id: newOutfitId(),
-        name: safeName.isEmpty ? 'Rekomendasi AI Stylist' : safeName,
+        name: safeName.isEmpty
+            ? (isIndonesian ? 'Rekomendasi AI Stylist' : 'AI Stylist Pick')
+            : safeName,
         itemIds: validUuidIds,
         threshold: 0.80,
         favorite: true,
@@ -520,13 +536,22 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
         });
       }
       if (context.mounted) {
-        showSuccessSnackBar(context, 'Kombinasi tersimpan di Favorit');
+        showSuccessSnackBar(
+          context,
+          isIndonesian
+              ? 'Kombinasi tersimpan di Favorit'
+              : 'Combination saved to Favorites',
+        );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal menyimpan favorit: $e'),
+            content: Text(
+              isIndonesian
+                  ? 'Gagal menyimpan favorit: $e'
+                  : 'Failed to save favorite: $e',
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -984,7 +1009,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Panduan Gaya Rekomendasi',
+                                isIndonesian
+                                    ? 'Panduan Gaya Rekomendasi'
+                                    : 'Style Recommendation Guide',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
@@ -1239,7 +1266,13 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                 color: palette.action,
               ),
               label: Text(
-                isSaved ? 'Tersimpan di Favorit' : 'Simpan ke Favorit',
+                isSaved
+                    ? (isIndonesian
+                          ? 'Tersimpan di Favorit'
+                          : 'Saved to Favorites')
+                    : (isIndonesian
+                          ? 'Simpan ke Favorit'
+                          : 'Save to Favorites'),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,

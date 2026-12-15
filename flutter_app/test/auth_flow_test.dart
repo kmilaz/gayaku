@@ -61,8 +61,8 @@ void main() {
     useAuthService(_FailingAuthService());
 
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
-    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign In'));
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign In'));
+    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Masuk'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
 
     expect(find.text('Email atau password salah.'), findsOneWidget);
@@ -81,8 +81,8 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), 'Isabella');
     await tester.enterText(find.byType(TextField).at(1), 'isabella@gayaku.id');
     await tester.enterText(find.byType(TextField).at(2), 'Rahasia123');
-    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Sign Up'));
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign Up'));
+    await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Daftar'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);

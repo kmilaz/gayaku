@@ -1,6 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Colours fixed by the approved closet intro animation.
+///
+/// They live outside [AppPalette] because the video uses them, not the app
+/// theme. The widget reads [midnightBlue] for the loading backdrop and system
+/// bar style; the remaining values document the approved artwork palette.
+abstract final class ClosetIntroColors {
+  static const midnightBlue = Color(0xFF111C46);
+  static const iceWhite = Color(0xFFEAF3FC);
+  static const denim = Color(0xFF354B78);
+  static const lightBlue = Color(0xFF96C0CE);
+  static const maroon = Color(0xFF7F0303);
+  static const tan = Color(0xFFD8BA98);
+
+  /// Transparent system bars with light icons over the navy intro backdrop.
+  static const systemOverlayStyle = SystemUiOverlayStyle(
+    statusBarColor: Color(0x00000000),
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: Color(0x00000000),
+    systemNavigationBarIconBrightness: Brightness.light,
+  );
+}
 
 /// Colour tokens for one mode.
 ///

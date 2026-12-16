@@ -6,8 +6,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'closet_intro.dart';
 import 'navigation.dart';
-import 'screens/splash_intro_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/update_password_screen.dart';
 import 'services/auth_service.dart';
 import 'services/outfit_service.dart';
@@ -170,10 +172,29 @@ void followAuthChanges(SupabaseClient client) {
   });
 }
 
-class GayakuApp extends StatelessWidget {
+enum _ClosetLaunchPhase { pending, playing, handled }
+
+class GayakuApp extends StatefulWidget {
   const GayakuApp({super.key, this.hasSeenOnboarding = true});
 
   final bool hasSeenOnboarding;
+
+  @override
+  State<GayakuApp> createState() => _GayakuAppState();
+}
+
+class _GayakuAppState extends State<GayakuApp> {
+  /// Lives above the login route so rebuilds and route recreation cannot
+  /// restart the intro in the same launch.
+  final ValueNotifier<_ClosetLaunchPhase> _launch = ValueNotifier(
+    _ClosetLaunchPhase.pending,
+  );
+
+  @override
+  void dispose() {
+    _launch.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -199,13 +220,98 @@ class GayakuApp extends StatelessWidget {
                   ),
               // A stored session still starts on its own: opening the app on the login
               // form while the token is alive made every relaunch look like a logout.
-              home: authService.currentUser != null
-                  ? const NavShell()
-                  : SplashIntroScreen(hasSeenOnboarding: hasSeenOnboarding),
+              home: _ClosetLaunchGate(
+                launch: _launch,
+                hasSeenOnboarding: widget.hasSeenOnboarding,
+              ),
             );
           },
         );
       },
+    );
+  }
+}
+
+/// Decides whether this cold launch shows the closet intro before the real
+/// signed-out screen. Pending keeps a navy gate up so login never flashes.
+class _ClosetLaunchGate extends StatefulWidget {
+  const _ClosetLaunchGate({
+    required this.launch,
+    required this.hasSeenOnboarding,
+  });
+
+  final ValueNotifier<_ClosetLaunchPhase> launch;
+  final bool hasSeenOnboarding;
+
+  @override
+  State<_ClosetLaunchGate> createState() => _ClosetLaunchGateState();
+}
+
+class _ClosetLaunchGateState extends State<_ClosetLaunchGate> {
+  bool _signedIn = false;
+  bool _resolved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _signedIn = authService.currentUser != null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resolveLaunch());
+  }
+
+  void _resolveLaunch() {
+    if (!mounted || _resolved) return;
+    _resolved = true;
+    final launch = widget.launch;
+    if (launch.value == _ClosetLaunchPhase.handled) return;
+
+    if (_signedIn ||
+        !widget.hasSeenOnboarding ||
+        MediaQuery.disableAnimationsOf(context)) {
+      launch.value = _ClosetLaunchPhase.handled;
+      return;
+    }
+    launch.value = _ClosetLaunchPhase.playing;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<_ClosetLaunchPhase>(
+      valueListenable: widget.launch,
+      builder: (context, phase, _) {
+        if (phase == _ClosetLaunchPhase.pending) {
+          return const _StartupGate();
+        }
+        if (_signedIn) return const NavShell();
+        if (!widget.hasSeenOnboarding) return const OnboardingScreen();
+        if (phase == _ClosetLaunchPhase.playing) {
+          return ClosetIntro(
+            child: const LoginScreen(),
+            onCompleted: () {
+              if (widget.launch.value != _ClosetLaunchPhase.handled) {
+                widget.launch.value = _ClosetLaunchPhase.handled;
+              }
+            },
+          );
+        }
+        return const LoginScreen();
+      },
+    );
+  }
+}
+
+/// Navy hold shown while the launch destination is resolved; matches the
+/// native splash backdrop and the intro's first frame.
+class _StartupGate extends StatelessWidget {
+  const _StartupGate();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AnnotatedRegion<SystemUiOverlayStyle>(
+      value: ClosetIntroColors.systemOverlayStyle,
+      child: ColoredBox(
+        color: ClosetIntroColors.midnightBlue,
+        child: SizedBox.expand(),
+      ),
     );
   }
 }

@@ -140,14 +140,6 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
     });
   }
 
-  void _jumpToToday() {
-    final today = DateTime.now();
-    setState(() {
-      _weekStart = _mondayOf(today);
-      _selectedDay = _dayIndexFor(today, _weekStart);
-    });
-  }
-
   String _weekHeader(List<DateTime> dates) {
     final start = dates.first;
     final end = dates.last;
@@ -297,34 +289,17 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(
-                              children: [
-                                _PlannerRoundButton(
-                                  icon: Icons.today_outlined,
-                                  tooltip: isIndonesian ? 'Hari ini' : 'Today',
-                                  onTap: _jumpToToday,
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    isIndonesian
-                                        ? 'Kalender Outfit'
-                                        : 'Outfit Calendar',
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.bricolageGrotesque(
-                                      fontSize: 20,
-                                      height: 26 / 20,
-                                      fontWeight: FontWeight.bold,
-                                      color: palette.ink,
-                                    ),
-                                  ),
-                                ),
-                                _PlannerRoundButton(
-                                  icon: Icons.person_outline,
-                                  tooltip: isIndonesian ? 'Profil' : 'Profile',
-                                  background: palette.surfaceMuted,
-                                  onTap: () => openNavDestination(context, 4),
-                                ),
-                              ],
+                            Text(
+                              isIndonesian
+                                  ? 'Kalender Outfit'
+                                  : 'Outfit Calendar',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.bricolageGrotesque(
+                                fontSize: 20,
+                                height: 26 / 20,
+                                fontWeight: FontWeight.bold,
+                                color: palette.ink,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Row(
@@ -1096,36 +1071,6 @@ class _WeekDateStrip extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _PlannerRoundButton extends StatelessWidget {
-  const _PlannerRoundButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.background,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final Color? background;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    return Material(
-      color: background ?? palette.accentTint,
-      shape: const CircleBorder(),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        icon: Icon(icon, size: 22, color: palette.accentInk),
-        padding: const EdgeInsets.all(10),
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      ),
     );
   }
 }

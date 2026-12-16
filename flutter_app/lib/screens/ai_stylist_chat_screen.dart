@@ -986,7 +986,7 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1040,9 +1040,9 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                       ),
                     ),
                     Positioned(
-                      top: 14,
-                      left: 14,
-                      right: 14,
+                      top: 16,
+                      left: 16,
+                      right: 16,
                       child: Text(
                         option.title,
                         maxLines: 2,
@@ -1080,11 +1080,7 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
               const SizedBox(height: 12),
               Text(
                 option.stylingReason,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: palette.ink,
-                ),
+                style: TextStyle(fontSize: 13, height: 1.5, color: palette.ink),
               ),
               if (option.tips.isNotEmpty) ...[
                 const SizedBox(height: 8),

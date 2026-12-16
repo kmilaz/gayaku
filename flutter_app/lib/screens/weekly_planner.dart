@@ -255,6 +255,9 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
     return Scaffold(
       backgroundColor: palette.canvas,
       body: SafeArea(
+        // The shell's nav already reserves the bottom inset, so only add it
+        // when this screen owns the nav.
+        bottom: widget.showNav,
         child: Column(
           children: [
             Expanded(
@@ -272,9 +275,11 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                 },
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final heroHeight = (constraints.maxHeight - 248).clamp(
+                    // The hero fills the space left after the header, day row,
+                    // padding, and date strip so the strip sits at the bottom.
+                    final heroHeight = (constraints.maxHeight - 218).clamp(
                       240.0,
-                      520.0,
+                      double.infinity,
                     );
                     return SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(),
@@ -1025,7 +1030,7 @@ class _WeekDateStrip extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   child: AnimatedContainer(
                     duration: AppMotion.state,
-                    height: i == selectedDay ? 64 : 52,
+                    height: i == selectedDay ? 52 : 44,
                     decoration: BoxDecoration(
                       color: i == selectedDay
                           ? palette.accentTint

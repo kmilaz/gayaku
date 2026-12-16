@@ -71,7 +71,7 @@ class _HomeBottomNavState extends State<HomeBottomNav> {
 
   /// The bar itself, and how far the scan button rises above its top edge.
   static const _barHeight = 56.0;
-  static const _barProtrusion = 12.0;
+  static const _barProtrusion = 20.0;
   static const _scanSize = 48.0;
 
   /// The notch shares the scan button's centre so the curve follows the

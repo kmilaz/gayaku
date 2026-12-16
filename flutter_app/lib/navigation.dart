@@ -104,22 +104,23 @@ class _NavShellState extends State<NavShell> {
                 child: KeyedSubtree(key: ValueKey<int>(_index), child: _page()),
               ),
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: HomeBottomNav(
-                  currentIndex: _index,
-                  onTap: _go,
-                  onWardrobeLongPress:
-                      ({initialTab = 0, favoritesOnly = false}) => _go(
-                        1,
-                        initialTab: initialTab,
-                        initialFavoritesOnly: favoritesOnly,
-                      ),
+            if (_index != 2)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: HomeBottomNav(
+                    currentIndex: _index,
+                    onTap: _go,
+                    onWardrobeLongPress:
+                        ({initialTab = 0, favoritesOnly = false}) => _go(
+                          1,
+                          initialTab: initialTab,
+                          initialFavoritesOnly: favoritesOnly,
+                        ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

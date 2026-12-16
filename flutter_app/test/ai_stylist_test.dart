@@ -333,12 +333,9 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: AiStylistChatScreen()));
         await tester.pump();
 
-        expect(find.text('Asisten Gaya'), findsOneWidget);
-        expect(find.text('Rekomendasi dari lemarimu'), findsOneWidget);
-        expect(
-          find.text('Ada acara apa hari ini? Mari siapkan outfit terbaikmu.'),
-          findsOneWidget,
-        );
+        expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+        expect(find.text('Asisten Gaya AI pribadimu'), findsOneWidget);
         expect(find.text('Outfit ngampus santai'), findsOneWidget);
 
         await tester.enterText(

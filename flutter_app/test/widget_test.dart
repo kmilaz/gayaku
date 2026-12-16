@@ -39,6 +39,36 @@ void main() {
     );
     expect(find.text('Aksi Cepat'), findsOneWidget);
     expect(find.text('Baru Ditambahkan'), findsNothing);
+    expect(find.text('Open planner'), findsNothing);
+    expect(find.byKey(const ValueKey('ai-stylist-orb')), findsNothing);
+  });
+
+  testWidgets('Home shows live wardrobe and saved look counts', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    wardrobeItems.value = wardrobeFixture;
+    savedOutfits.value = [
+      SavedOutfit(
+        id: 'home-stat-look',
+        name: 'Weekend Layers',
+        itemIds: const ['seed-silk-blouse', 'seed-straight-leg-jeans'],
+        threshold: 0.8,
+      ),
+    ];
+    addTearDown(() {
+      wardrobeItems.value = [];
+      savedOutfits.value = [];
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('${wardrobeFixture.length} item'), findsOneWidget);
+    expect(find.text('1 kombinasi'), findsOneWidget);
   });
 
   testWidgets('Your Favorite opens Wardrobe favorites', (

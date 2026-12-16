@@ -19,6 +19,50 @@ class GreetingHeader extends StatelessWidget {
     return 'Good Evening,';
   }
 
+  static String dateLabelFor(DateTime now) {
+    final dayNames = isIndonesian
+        ? const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+        : const [
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+            'Sunday',
+          ];
+    final monthNames = isIndonesian
+        ? const [
+            'Januari',
+            'Februari',
+            'Maret',
+            'April',
+            'Mei',
+            'Juni',
+            'Juli',
+            'Agustus',
+            'September',
+            'Oktober',
+            'November',
+            'Desember',
+          ]
+        : const [
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December',
+          ];
+    return '${dayNames[now.weekday - 1]}, ${now.day} ${monthNames[now.month - 1]}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
@@ -30,6 +74,15 @@ class GreetingHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  dateLabelFor(DateTime.now()),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    height: 18 / 13,
+                    color: palette.inkMuted,
+                  ),
+                ),
+                const SizedBox(height: 4),
                 Text(
                   greetingFor(DateTime.now()),
                   style: GoogleFonts.inter(

@@ -21,81 +21,87 @@ class TodaysLookCard extends StatelessWidget {
     final palette = AppColors.of(context);
     return GestureDetector(
       onTap: () => openNavDestination(context, 3),
-      child: Card(
-        margin: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(32),
-              ),
-              child: SizedBox(
-                height: 190,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PlaceholderImage(
-                      imagePath: look.imagePath,
-                      icon: Icons.checkroom_outlined,
-                    ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.canvas,
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(999),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          borderRadius: AppRadius.hero,
+          boxShadow: [AppDecorations.cardShadow],
+        ),
+        child: Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: palette.sheet,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.hero),
+          child: ClipRRect(
+            borderRadius: AppRadius.hero,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 190,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PlaceholderImage(
+                        imagePath: look.imagePath,
+                        icon: Icons.checkroom_outlined,
+                      ),
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
                           ),
-                        ),
-                        child: Text(
-                          look.styleTag,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            height: 15 / 11,
-                            fontWeight: FontWeight.w600,
-                            color: palette.ink,
+                          decoration: BoxDecoration(
+                            color: palette.sheet,
+                            borderRadius: AppRadius.pill,
+                            boxShadow: const [AppDecorations.panelShadow],
+                          ),
+                          child: Text(
+                            look.styleTag,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              height: 15 / 11,
+                              fontWeight: FontWeight.w600,
+                              color: palette.accentInk,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    look.title,
-                    style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 20,
-                      height: 26 / 20,
-                      fontWeight: FontWeight.bold,
-                      color: palette.ink,
-                    ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        look.title,
+                        style: GoogleFonts.bricolageGrotesque(
+                          fontSize: 20,
+                          height: 26 / 20,
+                          fontWeight: FontWeight.bold,
+                          color: palette.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        look.subtitle,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          height: 18 / 13,
+                          color: palette.inkMuted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    look.subtitle,
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      height: 18 / 13,
-                      color: palette.inkMuted,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -145,7 +151,8 @@ class _NoPlanCard extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: palette.sheet,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: AppRadius.panel,
+            boxShadow: const [AppDecorations.panelShadow],
           ),
           // The section header above already says "Today's Look"; the card only
           // carries the empty state.

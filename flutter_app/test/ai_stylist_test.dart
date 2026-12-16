@@ -314,9 +314,9 @@ void main() {
 
         expect(find.text('TANYA GAYA'), findsNothing);
         expect(find.text('Aksi Cepat'), findsOneWidget);
-        expect(find.byKey(const ValueKey('ai-stylist-orb')), findsOneWidget);
+        expect(find.text('Tanya Gaya'), findsOneWidget);
 
-        await tester.tap(find.byKey(const ValueKey('ai-stylist-orb')));
+        await tester.tap(find.text('Tanya Gaya'));
         await tester.pumpAndSettle();
 
         expect(find.byType(AiStylistChatScreen), findsOneWidget);

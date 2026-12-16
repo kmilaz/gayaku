@@ -40,19 +40,40 @@ typedef _MenuChoice = ({
 });
 
 class _HomeBottomNavState extends State<HomeBottomNav> {
-  static List<({IconData icon, String label})> get _items => [
-    (icon: Icons.home_outlined, label: isIndonesian ? 'Beranda' : 'Home'),
+  static List<({IconData icon, IconData activeIcon, String label})>
+  get _items => [
+    (
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+      label: isIndonesian ? 'Beranda' : 'Home',
+    ),
     (
       icon: Icons.checkroom_outlined,
+      activeIcon: Icons.checkroom_outlined,
       label: isIndonesian ? 'Lemari' : 'Wardrobe',
     ),
-    (icon: Icons.qr_code_scanner, label: isIndonesian ? 'Pindai' : 'Scan'),
+    (
+      icon: Icons.center_focus_strong_outlined,
+      activeIcon: Icons.center_focus_strong_rounded,
+      label: isIndonesian ? 'Pindai' : 'Scan',
+    ),
     (
       icon: Icons.calendar_month_outlined,
+      activeIcon: Icons.calendar_month_rounded,
       label: isIndonesian ? 'Jadwal' : 'Planner',
     ),
-    (icon: Icons.person_outline, label: isIndonesian ? 'Profil' : 'Profile'),
+    (
+      icon: Icons.person_outline,
+      activeIcon: Icons.person_rounded,
+      label: isIndonesian ? 'Profil' : 'Profile',
+    ),
   ];
+
+  /// The bar itself, and how far the scan button rises above its top edge.
+  static const _barHeight = 56.0;
+  static const _barProtrusion = 12.0;
+  static const _scanSize = 48.0;
+  static const _notchRadius = 32.0;
 
   static List<_MenuChoice> get _choices => [
     (
@@ -172,38 +193,110 @@ class _HomeBottomNavState extends State<HomeBottomNav> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Container(
-      key: _barKey,
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: const BorderRadius.all(Radius.circular(32)),
-        boxShadow: const [AppDecorations.cardShadow],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+    return SizedBox(
+      height: _barHeight + _barProtrusion,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          for (var i = 0; i < _items.length; i++)
-            Flexible(
-              child: _NavButton(
-                key: i == 1 ? _itemKey : null,
-                icon: _items[i].icon,
-                label: _items[i].label,
-                selected: i == widget.currentIndex,
-                isScan: i == 2,
-                onTap: () => widget.onTap(i),
-                onHoldStart: i == 1 && widget.onWardrobeLongPress != null
-                    ? _openMenu
-                    : null,
-                onHoldMove: _moveHold,
-                onHoldEnd: _endHold,
-                onHoldCancel: _removeMenu,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: _barHeight,
+            child: PhysicalShape(
+              key: _barKey,
+              clipper: const _CurvedNavClipper(notchRadius: _notchRadius),
+              color: palette.sheet,
+              elevation: 8,
+              shadowColor: palette.ink.withValues(alpha: 0.24),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < _items.length; i++)
+                      if (i == 2)
+                        const SizedBox(width: 56)
+                      else
+                        Expanded(
+                          child: _NavButton(
+                            key: i == 1 ? _itemKey : null,
+                            icon: _items[i].icon,
+                            activeIcon: _items[i].activeIcon,
+                            label: _items[i].label,
+                            selected: i == widget.currentIndex,
+                            onTap: () => widget.onTap(i),
+                            onHoldStart:
+                                i == 1 && widget.onWardrobeLongPress != null
+                                ? _openMenu
+                                : null,
+                            onHoldMove: _moveHold,
+                            onHoldEnd: _endHold,
+                            onHoldCancel: _removeMenu,
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: Semantics(
+              button: true,
+              label: _items[2].label,
+              child: Tooltip(
+                message: _items[2].label,
+                child: Material(
+                  color: palette.action,
+                  shape: const CircleBorder(),
+                  elevation: 6,
+                  shadowColor: palette.ink.withValues(alpha: 0.3),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => widget.onTap(2),
+                    child: SizedBox(
+                      width: _scanSize,
+                      height: _scanSize,
+                      child: Icon(
+                        _items[2].activeIcon,
+                        size: 24,
+                        color: palette.onAction,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+/// Cuts a shallow semicircle out of the top centre of the bar so the scan
+/// button sits inside the curve instead of on top of a straight edge.
+class _CurvedNavClipper extends CustomClipper<Path> {
+  const _CurvedNavClipper({required this.notchRadius});
+
+  final double notchRadius;
+
+  @override
+  Path getClip(Size size) {
+    final bar = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(28)),
+      );
+    final notch = Path()
+      ..addOval(
+        Rect.fromCircle(center: Offset(size.width / 2, 0), radius: notchRadius),
+      );
+    return Path.combine(PathOperation.difference, bar, notch);
+  }
+
+  @override
+  bool shouldReclip(_CurvedNavClipper oldClipper) =>
+      oldClipper.notchRadius != notchRadius;
 }
 
 /// The menu itself: a flat-bottomed card that continues the pill's surface.
@@ -227,8 +320,8 @@ class _HoldMenu extends StatelessWidget {
     // only one on screen, so the two shapes read as one piece.
     return Container(
       decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        color: palette.sheet,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.symmetric(vertical: pad),
       child: Column(
@@ -303,9 +396,9 @@ class _NavButton extends StatelessWidget {
   const _NavButton({
     super.key,
     required this.icon,
+    required this.activeIcon,
     required this.label,
     required this.selected,
-    required this.isScan,
     required this.onTap,
     this.onHoldStart,
     this.onHoldMove,
@@ -314,9 +407,9 @@ class _NavButton extends StatelessWidget {
   });
 
   final IconData icon;
+  final IconData activeIcon;
   final String label;
   final bool selected;
-  final bool isScan;
   final VoidCallback onTap;
 
   /// Hold handlers: start opens the menu, move tracks the finger, end commits
@@ -329,25 +422,32 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    if (isScan) {
-      return IconButton(
-        tooltip: label,
-        onPressed: onTap,
-        icon: Icon(icon, size: 22, color: palette.onAction),
-        style: IconButton.styleFrom(backgroundColor: palette.action),
-      );
-    }
     final color = selected ? palette.ink : palette.inkMuted;
+    final iconColor = selected ? palette.ink : palette.inkMuted;
     final button = InkWell(
       onTap: onTap,
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      borderRadius: AppRadius.chip,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 22, color: color),
-            const SizedBox(height: 4),
+            AnimatedContainer(
+              duration: AppMotion.state,
+              width: 32,
+              height: 24,
+              decoration: BoxDecoration(
+                color: selected ? palette.accentTint : Colors.transparent,
+                borderRadius: AppRadius.chip,
+              ),
+              child: Icon(
+                selected ? activeIcon : icon,
+                size: 20,
+                color: iconColor,
+              ),
+            ),
+            const SizedBox(height: 2),
             // The label box is pinned to the text height so a longer or
             // shorter word never changes the bar height: the pill must sit
             // in the same place on every page.

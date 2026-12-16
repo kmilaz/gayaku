@@ -114,11 +114,11 @@ class ScanResult {
   /// (`docs/multi-item-scan.md`).
   final String? detectedCategory;
 
-  /// Formality the item starts with, from its Category.
-  int get formality => defaultFormality(category);
+  /// Formality the item starts with, from its garment type.
+  int get formality => defaultFormality(category, subcategory: label);
 
-  /// Occasions the item starts with, from its Category.
-  List<String> get occasions => defaultOccasions(category);
+  /// Occasions the item starts with, from its garment type.
+  List<String> get occasions => defaultOccasions(category, subcategory: label);
 }
 
 /// Runs both models over one photo.

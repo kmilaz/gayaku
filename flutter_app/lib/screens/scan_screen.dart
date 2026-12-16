@@ -4,12 +4,14 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../logic/color_extraction.dart';
 import '../logic/garment_defaults.dart';
+import '../logic/rule_based_recommender.dart';
 import '../logic/scan_pipeline.dart';
 import '../models/wardrobe.dart';
 import '../services/wardrobe_service.dart';
@@ -341,8 +343,11 @@ class _ScanScreenState extends State<ScanScreen> {
             imagePath: cutout.path,
             colorName: draft.colorName,
             color: draft.color,
-            formality: defaultFormality(draft.category),
-            occasions: defaultOccasions(draft.category),
+            formality: draft.formality,
+            occasions: [
+              for (final occasion in RuleBasedRecommender.occasions)
+                if (draft.occasions.contains(occasion)) occasion,
+            ],
           ),
         );
       }
@@ -411,7 +416,19 @@ class _ScanScreenState extends State<ScanScreen> {
         selected: draft.category,
       ),
     );
-    if (picked != null) setState(() => draft.category = picked);
+    if (picked == null) return;
+    setState(() {
+      draft.category = picked;
+      // The seeded values came from the Category the model guessed. Correcting
+      // it makes those seeds stale, so re-derive them from the settled Category.
+      draft.formality = defaultFormality(
+        picked,
+        subcategory: draft.result.label,
+      );
+      draft.occasions
+        ..clear()
+        ..addAll(defaultOccasions(picked, subcategory: draft.result.label));
+    });
   }
 
   Future<void> _editColor() async {
@@ -470,8 +487,9 @@ class _ScanScreenState extends State<ScanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _TopBar(
-                      title: isIndonesian ? 'Tambah Item Baru' : 'Add New Item',
-                      onHelp: _showScanGuideSheet,
+                      title: draft == null
+                          ? (isIndonesian ? 'Pindai Pakaian' : 'Scan a piece')
+                          : (isIndonesian ? 'Pratinjau' : 'Preview'),
                     ),
                     const SizedBox(height: 16),
                     _ScanCard(
@@ -494,25 +512,34 @@ class _ScanScreenState extends State<ScanScreen> {
                             : () => setState(() => _index += 1),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _PickButton(
-                          icon: Icons.photo_camera_outlined,
-                          tooltip: isIndonesian ? 'Ambil foto' : 'Take photo',
-                          onTap: () => _capture(ImageSource.camera),
-                        ),
-                        const SizedBox(width: 16),
-                        _PickButton(
-                          icon: Icons.photo_library_outlined,
-                          tooltip: isIndonesian
-                              ? 'Pilih dari galeri'
-                              : 'Choose from gallery',
-                          onTap: () => _capture(ImageSource.gallery),
-                        ),
-                      ],
-                    ),
+                    if (draft == null) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          _PickButton(
+                            icon: Icons.photo_library_outlined,
+                            tooltip: isIndonesian
+                                ? 'Pilih dari galeri'
+                                : 'Choose from gallery',
+                            onTap: () => _capture(ImageSource.gallery),
+                          ),
+                          const SizedBox(width: 24),
+                          _ShutterButton(
+                            tooltip: isIndonesian ? 'Ambil foto' : 'Take photo',
+                            onTap: () => _capture(ImageSource.camera),
+                          ),
+                          const SizedBox(width: 24),
+                          _PickButton(
+                            icon: Icons.help_outline_rounded,
+                            tooltip: isIndonesian
+                                ? 'Panduan foto'
+                                : 'Photo guide',
+                            onTap: _showScanGuideSheet,
+                          ),
+                        ],
+                      ),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       _ErrorNote(message: _error!),
@@ -579,6 +606,124 @@ class _ScanScreenState extends State<ScanScreen> {
                             : 'Detected: ${draft.result.label} • ${(draft.result.confidence * 100).round()}% confident',
                         style: Theme.of(context).textTheme.labelMedium!
                             .copyWith(color: palette.inkMuted),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                        decoration: BoxDecoration(
+                          color: palette.sheet,
+                          borderRadius: AppRadius.panel,
+                          boxShadow: const [AppDecorations.panelShadow],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    isIndonesian ? 'Formalitas' : 'Formality',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      height: 18 / 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.ink,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${draft.formality}/5',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13,
+                                    height: 18 / 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Slider(
+                              value: draft.formality.toDouble(),
+                              min: 1,
+                              max: 5,
+                              divisions: 4,
+                              label: '${draft.formality}',
+                              activeColor: palette.actionInk,
+                              inactiveColor: palette.accentTint,
+                              onChanged: (value) => setState(
+                                () => draft.formality = value.round(),
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  isIndonesian ? 'Santai' : 'Casual',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    height: 15 / 11,
+                                    color: palette.inkMuted,
+                                  ),
+                                ),
+                                Text(
+                                  'Formal',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    height: 15 / 11,
+                                    color: palette.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              isIndonesian ? 'Acara' : 'Occasion',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                height: 18 / 13,
+                                fontWeight: FontWeight.w600,
+                                color: palette.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final occasion
+                                    in RuleBasedRecommender.occasions)
+                                  FilterChip(
+                                    label: Text(_occasionLabel(occasion)),
+                                    selected: draft.occasions.contains(
+                                      occasion,
+                                    ),
+                                    showCheckmark: false,
+                                    selectedColor: palette.action,
+                                    backgroundColor: palette.sheet,
+                                    labelStyle: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      height: 18 / 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: draft.occasions.contains(occasion)
+                                          ? palette.onAction
+                                          : palette.ink,
+                                    ),
+                                    side: BorderSide(color: palette.canvas),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: AppRadius.chip,
+                                    ),
+                                    onSelected: (selected) => setState(() {
+                                      if (selected) {
+                                        draft.occasions.add(occasion);
+                                      } else {
+                                        draft.occasions.remove(occasion);
+                                      }
+                                    }),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Align(
@@ -655,10 +800,9 @@ class _ScanScreenState extends State<ScanScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.title, this.onHelp});
+  const _TopBar({required this.title});
 
   final String title;
-  final VoidCallback? onHelp;
 
   @override
   Widget build(BuildContext context) {
@@ -671,32 +815,26 @@ class _TopBar extends StatelessWidget {
           onPressed: () => navEmbedded(context)
               ? openNavDestination(context, 0)
               : Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back, size: 22),
-          color: palette.ink,
+          icon: const Icon(Icons.close, size: 22),
+          color: palette.accentInk,
           style: IconButton.styleFrom(
-            backgroundColor: palette.sheet,
+            backgroundColor: palette.accentTint,
             minimumSize: const Size(44, 44),
           ),
         ),
-        const SizedBox(width: 12),
         Expanded(
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge!
-                .copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-        if (onHelp != null)
-          IconButton(
-            tooltip: isIndonesian ? 'Panduan foto' : 'Photo guide',
-            onPressed: onHelp,
-            icon: const Icon(Icons.help_outline_rounded, size: 22),
-            color: palette.ink,
-            style: IconButton.styleFrom(
-              backgroundColor: palette.sheet,
-              minimumSize: const Size(44, 44),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.bricolageGrotesque(
+              fontSize: 20,
+              height: 26 / 20,
+              fontWeight: FontWeight.bold,
+              color: palette.ink,
             ),
           ),
+        ),
+        const SizedBox(width: 44),
       ],
     );
   }
@@ -778,9 +916,13 @@ class _ScanCard extends StatelessWidget {
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
     final isId = isIndonesian;
+    final frameHeight = (MediaQuery.sizeOf(context).height * 0.56).clamp(
+      330.0,
+      540.0,
+    );
 
     return Container(
-      height: 306,
+      height: frameHeight,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: palette.surfaceMuted,
@@ -804,8 +946,8 @@ class _ScanCard extends StatelessWidget {
           CustomPaint(
             painter: _CornerGuides(
               color: photo != null
-                  ? Colors.white70
-                  : palette.inkMuted.withValues(alpha: 0.45),
+                  ? palette.sheet.withValues(alpha: 0.9)
+                  : palette.accentInk.withValues(alpha: 0.5),
             ),
           ),
           Align(
@@ -813,19 +955,20 @@ class _ScanCard extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: const BoxDecoration(
-                color: Color(0xCC000000),
+              decoration: BoxDecoration(
+                color: palette.sheet.withValues(alpha: 0.94),
                 borderRadius: AppRadius.pill,
+                boxShadow: const [AppDecorations.panelShadow],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.auto_awesome, size: 13, color: Colors.white),
+                  Icon(Icons.auto_awesome, size: 13, color: palette.accentInk),
                   const SizedBox(width: 6),
                   Text(
                     status,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: palette.ink,
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -845,11 +988,11 @@ class _ScanCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: isLandscape
-                      ? const Color(0xFFFFF4E5)
+                      ? palette.surfaceMuted
                       : palette.sheet.withValues(alpha: 0.92),
                   borderRadius: AppRadius.pill,
                   border: isLandscape
-                      ? Border.all(color: const Color(0xFFF59E0B))
+                      ? Border.all(color: palette.actionInk)
                       : null,
                 ),
                 child: Row(
@@ -861,8 +1004,8 @@ class _ScanCard extends StatelessWidget {
                           : Icons.wb_sunny_outlined,
                       size: 13,
                       color: isLandscape
-                          ? const Color(0xFFB45309)
-                          : palette.ink,
+                          ? palette.actionInk
+                          : palette.accentInk,
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -878,9 +1021,7 @@ class _ScanCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: isLandscape
-                              ? const Color(0xFFB45309)
-                              : palette.ink,
+                          color: isLandscape ? palette.actionInk : palette.ink,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -944,11 +1085,47 @@ class _PickButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onTap,
-      icon: Icon(icon, size: 26),
-      color: palette.ink,
+      icon: Icon(icon, size: 24),
+      color: palette.accentInk,
       style: IconButton.styleFrom(
-        backgroundColor: palette.sheet,
+        backgroundColor: palette.accentTint,
         minimumSize: const Size(56, 56),
+        shape: const CircleBorder(),
+      ),
+    );
+  }
+}
+
+class _ShutterButton extends StatelessWidget {
+  const _ShutterButton({required this.tooltip, required this.onTap});
+
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Container(
+      width: 72,
+      height: 72,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: palette.sheet,
+        shape: BoxShape.circle,
+        boxShadow: const [AppDecorations.cardShadow],
+      ),
+      child: Material(
+        color: palette.action,
+        shape: const CircleBorder(),
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onTap,
+          icon: Icon(
+            Icons.photo_camera_outlined,
+            size: 28,
+            color: palette.onAction,
+          ),
+        ),
       ),
     );
   }
@@ -1209,13 +1386,24 @@ class _Draft {
     : name = TextEditingController(text: result.suggestedName),
       category = result.category,
       color = result.dominantColor,
-      colorName = result.colorName;
+      colorName = result.colorName,
+      formality = defaultFormality(result.category, subcategory: result.label),
+      occasions = {
+        ...defaultOccasions(result.category, subcategory: result.label),
+      };
 
   final ScanResult result;
   final TextEditingController name;
   String category;
   Color color;
   String colorName;
+
+  /// Seeded from the garment type and corrected before the item is saved.
+  ///
+  /// Formality and occasions are not in the pixels: the type row is a starting
+  /// point, and the user is the only one who knows a sandal from an oxford.
+  int formality;
+  final Set<String> occasions;
 
   /// Worth a second look: the classifier was unsure, or the detector called it an accessory.
   ///
@@ -1231,6 +1419,10 @@ class _Draft {
 /// Provisional, and deliberately conservative: the contract keeps the real threshold pending
 /// until it is measured per class on a phone.
 const flagConfidenceThreshold = 0.6;
+
+/// Chip label for an occasion tag: `Smart-Casual` reads as `Smart Casual`.
+String _occasionLabel(String occasion) =>
+    occasion == 'Smart-Casual' ? 'Smart Casual' : occasion;
 
 /// Previous / next through the scanned garments, with "n of m" between them.
 class _CarouselBar extends StatelessWidget {

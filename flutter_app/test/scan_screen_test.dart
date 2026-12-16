@@ -422,4 +422,58 @@ void main() {
       );
     },
   );
+
+  testWidgets('Preview saves the chosen formality and occasions', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'has_seen_scan_guide': true});
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await openScanner(
+      tester,
+      scanner: (_) async => detectedGarment(),
+      documents: temp,
+    );
+
+    await tester.tap(find.byTooltip('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+
+    final formalChip = find.widgetWithText(FilterChip, 'Formal');
+    final kasualChip = find.widgetWithText(FilterChip, 'Kasual');
+    await tester.ensureVisible(formalChip);
+    await tester.pumpAndSettle();
+    expect(find.text('Formalitas'), findsOneWidget);
+    expect(find.text('3/5'), findsOneWidget);
+    expect(tester.widget<FilterChip>(formalChip).selected, isFalse);
+    expect(tester.widget<FilterChip>(kasualChip).selected, isTrue);
+
+    await tester.tap(formalChip);
+    await tester.tap(kasualChip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(formalChip).selected, isTrue);
+    expect(tester.widget<FilterChip>(kasualChip).selected, isFalse);
+
+    final slider = find.byType(Slider);
+    await tester.ensureVisible(slider);
+    await tester.drag(slider, const Offset(400, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('5/5'), findsOneWidget);
+
+    final saveButton = find.widgetWithText(FilledButton, 'Simpan ke Lemari');
+    await tester.ensureVisible(saveButton);
+    await tester.runAsync(() async {
+      await tester.tap(saveButton);
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      while (wardrobeItems.value.isEmpty && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpAndSettle();
+
+    final item = wardrobeItems.value.single;
+    expect(item.formality, 5);
+    expect(item.occasions, ['Formal', 'Smart-Casual']);
+  });
 }

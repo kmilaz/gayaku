@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:flutter_app/screens/login_screen.dart';
+import 'package:flutter_app/navigation.dart';
 import 'package:flutter_app/screens/onboarding_screen.dart';
 import 'package:flutter_app/theme/app_theme.dart';
 
@@ -48,13 +48,13 @@ void main() {
 
     expect(find.text('LANGKAH 4'), findsOneWidget);
     expect(find.text('Alur Cepat Siap Pakai'), findsOneWidget);
-    expect(find.text('Mulai & Masuk Akun'), findsOneWidget);
+    expect(find.text('Mulai Sekarang'), findsOneWidget);
 
-    // Tap Mulai & Masuk Akun -> Goes to LoginScreen
-    await tester.tap(find.text('Mulai & Masuk Akun'));
+    // Tap Mulai Sekarang -> Goes to NavShell
+    await tester.tap(find.text('Mulai Sekarang'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(NavShell), findsOneWidget);
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('has_seen_onboarding'), isTrue);
@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.text('Lewati'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(NavShell), findsOneWidget);
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('has_seen_onboarding'), isTrue);

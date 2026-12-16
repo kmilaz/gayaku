@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import '../navigation.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_widgets.dart';
 import 'onboarding_screen.dart';
@@ -47,8 +46,9 @@ class _LoginScreenState extends State<LoginScreen> {
   void _navigateToHome() {
     if (!mounted || _navigatedToHome) return;
     _navigatedToHome = true;
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => const NavShell()));
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+    );
   }
 
   @override
@@ -410,31 +410,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 6),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const OnboardingScreen(),
-                      ),
-                    );
-                  },
-                  icon: Icon(
-                    Icons.menu_book_outlined,
-                    size: 18,
-                    color: palette.inkMuted,
-                  ),
-                  label: Text(
-                    isId ? 'Lihat Panduan Aplikasi' : 'View App Guide',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: palette.inkMuted,
-                    ),
-                  ),
-                ),
               ),
             ],
           ),

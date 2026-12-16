@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../navigation.dart';
 import '../theme/app_theme.dart';
-import 'login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -80,9 +80,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+      Navigator.of(context)
+          .pushReplacement(MaterialPageRoute(builder: (_) => const NavShell()));
     }
   }
 
@@ -251,9 +250,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       onPressed: _nextPage,
                       child: Text(
                         _currentPage == _totalPages - 1
-                            ? (isId
-                                  ? 'Mulai & Masuk Akun'
-                                  : 'Get Started & Sign In')
+                            ? (isId ? 'Mulai Sekarang' : 'Get Started')
                             : (isId ? 'Lanjut' : 'Next'),
                         style: const TextStyle(
                           fontSize: 16,

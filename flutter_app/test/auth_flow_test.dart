@@ -61,6 +61,7 @@ void main() {
     useAuthService(_FailingAuthService());
 
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    expect(find.byKey(const ValueKey('auth-logo')), findsOneWidget);
     await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.tap(find.widgetWithText(ElevatedButton, 'Masuk'));
     await tester.pumpAndSettle();
@@ -78,6 +79,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
+    expect(find.byKey(const ValueKey('auth-logo')), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(0), 'Isabella');
     await tester.enterText(find.byType(TextField).at(1), 'isabella@gayaku.id');
     await tester.enterText(find.byType(TextField).at(2), 'Rahasia123');

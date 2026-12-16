@@ -73,6 +73,7 @@ flutter:
 
   assets:
     - assets/google_fonts/
+    - assets/images/
     - assets/models/
     - assets/videos/GAYAKU_Brand_Intro.mp4
 

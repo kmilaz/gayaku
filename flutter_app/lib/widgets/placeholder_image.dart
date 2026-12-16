@@ -36,7 +36,7 @@ class PlaceholderImage extends StatelessWidget {
     final isNetworkImage =
         uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
     return Container(
-      color: color ?? palette.surface,
+      color: color ?? palette.surfaceMuted,
       child: Stack(
         fit: StackFit.expand,
         children: [

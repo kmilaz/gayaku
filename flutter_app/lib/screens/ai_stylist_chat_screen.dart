@@ -817,46 +817,42 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
   Widget _buildThinkingBubble(AppPalette palette, bool isId) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _StylistOrb(size: 32),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: palette.sheet.withValues(alpha: 0.92),
-              borderRadius: AppRadius.panel,
-              border: Border.all(
-                color: palette.surfaceMuted.withValues(alpha: 0.6),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation(palette.action),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  isId
-                      ? 'Stylist sedang mencocokkan lemarimu...'
-                      : 'Stylist is matching your wardrobe...',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontStyle: FontStyle.italic,
-                    color: palette.inkMuted,
-                  ),
-                ),
-              ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: palette.sheet.withValues(alpha: 0.92),
+            borderRadius: AppRadius.panel,
+            border: Border.all(
+              color: palette.surfaceMuted.withValues(alpha: 0.6),
             ),
           ),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation(palette.action),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                isId
+                    ? 'Stylist sedang mencocokkan lemarimu...'
+                    : 'Stylist is matching your wardrobe...',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: palette.inkMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -888,97 +884,85 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
     // AI Message Bubble
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _StylistOrb(size: 32),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Chat explanation bubble
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: palette.sheet.withValues(alpha: 0.92),
-                    borderRadius: AppRadius.panel,
-                    border: Border.all(
-                      color: palette.surfaceMuted.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Text(
-                    message.text,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.45,
-                      color: palette.ink,
-                    ),
-                  ),
-                ),
+          // Chat explanation bubble
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: palette.sheet.withValues(alpha: 0.92),
+              borderRadius: AppRadius.panel,
+              border: Border.all(
+                color: palette.surfaceMuted.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Text(
+              message.text,
+              style: TextStyle(fontSize: 14, height: 1.45, color: palette.ink),
+            ),
+          ),
 
-                // General Advice Card (Fallback when wardrobe items are missing)
-                if (message.generalAdvice != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: palette.accent.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: palette.accent.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
+          // General Advice Card (Fallback when wardrobe items are missing)
+          if (message.generalAdvice != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: palette.accent.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: palette.accent.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.lightbulb_outline,
+                    color: palette.accentInk,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.lightbulb_outline,
-                          color: palette.accentInk,
-                          size: 20,
+                        Text(
+                          isIndonesian
+                              ? 'Panduan Gaya Rekomendasi'
+                              : 'Style Recommendation Guide',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: palette.accentInk,
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isIndonesian
-                                    ? 'Panduan Gaya Rekomendasi'
-                                    : 'Style Recommendation Guide',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: palette.accentInk,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                message.generalAdvice!,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  height: 1.4,
-                                  color: palette.ink,
-                                ),
-                              ),
-                            ],
+                        const SizedBox(height: 4),
+                        Text(
+                          message.generalAdvice!,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: palette.ink,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ],
-
-                // Outfit Options Cards
-                if (message.options.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ...message.options.map(
-                    (opt) => _buildOutfitOptionCard(palette, opt),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
+          ],
+
+          // Outfit Options Cards
+          if (message.options.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...message.options.map(
+              (opt) => _buildOutfitOptionCard(palette, opt),
+            ),
+          ],
         ],
       ),
     );
@@ -1082,24 +1066,18 @@ class _AiStylistChatScreenState extends State<AiStylistChatScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Center(
-                child: Column(
-                  children: [
-                    const _StylistOrb(size: 46),
-                    const SizedBox(height: 6),
-                    Text(
-                      option.sourceLabel,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: palette.inkMuted,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  option.sourceLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: palette.inkMuted,
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 option.stylingReason,
                 style: TextStyle(

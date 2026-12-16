@@ -277,7 +277,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
                   builder: (context, constraints) {
                     // The hero fills the space left after the header, day row,
                     // padding, and date strip so the strip sits at the bottom.
-                    final heroHeight = (constraints.maxHeight - 218).clamp(
+                    final heroHeight = (constraints.maxHeight - 230).clamp(
                       240.0,
                       double.infinity,
                     );
@@ -1030,7 +1030,7 @@ class _WeekDateStrip extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   child: AnimatedContainer(
                     duration: AppMotion.state,
-                    height: i == selectedDay ? 52 : 44,
+                    height: i == selectedDay ? 64 : 52,
                     decoration: BoxDecoration(
                       color: i == selectedDay
                           ? palette.accentTint

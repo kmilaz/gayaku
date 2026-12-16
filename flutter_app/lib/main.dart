@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -190,6 +191,13 @@ class GayakuApp extends StatelessWidget {
               darkTheme: AppTheme.dark,
               themeMode: currentMode,
               locale: Locale(langCode),
+              builder: (context, child) =>
+                  AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: currentMode == ThemeMode.dark
+                        ? SystemUiOverlayStyle.light
+                        : SystemUiOverlayStyle.dark,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
               // A stored session still starts on its own: opening the app on the login
               // form while the token is alive made every relaunch look like a logout.
               home: authService.currentUser != null

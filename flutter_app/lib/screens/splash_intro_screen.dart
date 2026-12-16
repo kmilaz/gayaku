@@ -123,4 +123,3 @@ class _SplashIntroScreenState extends State<SplashIntroScreen> {
     );
   }
 }
-

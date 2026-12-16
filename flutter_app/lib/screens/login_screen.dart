@@ -100,21 +100,62 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  InputDecoration _authInputDecoration({
+    required String hintText,
+    required IconData icon,
+    required bool isLight,
+    required AppPalette palette,
+  }) {
+    final mutedColor = isLight ? const Color(0xFF64748B) : palette.inkMuted;
+    final fillColor = isLight
+        ? const Color(0xFFF1F5F9)
+        : palette.canvas.withValues(alpha: 0.5);
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: GoogleFonts.inter(
+        fontSize: 15,
+        height: 22 / 15,
+        color: mutedColor,
+      ),
+      prefixIcon: Icon(icon, size: 22, color: mutedColor),
+      filled: true,
+      fillColor: fillColor,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFC93B2B), width: 1.5),
+      ),
+    );
+  }
+
   Future<void> _showForgotPasswordDialog(
     BuildContext context,
-    dynamic palette,
+    AppPalette palette,
   ) async {
     final resetEmailController = TextEditingController();
     bool isSubmitting = false;
 
     final isId = isIndonesian;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final dialogBg = isLight ? const Color(0xFFFFFFFF) : palette.sheet;
+    final titleColor = isLight ? const Color(0xFF0F172A) : palette.ink;
+    final bodyColor = isLight ? const Color(0xFF64748B) : palette.inkMuted;
+    final cancelColor = isLight ? const Color(0xFF475569) : palette.inkMuted;
+
     await showDialog(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              backgroundColor: palette.sheet,
+              backgroundColor: dialogBg,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
@@ -122,7 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 isId ? 'Reset Kata Sandi' : 'Reset Password',
                 style: GoogleFonts.bricolageGrotesque(
                   fontWeight: FontWeight.bold,
-                  color: palette.ink,
+                  color: titleColor,
                 ),
               ),
               content: Column(
@@ -133,26 +174,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     isId
                         ? 'Masukkan email akunmu. Kami akan mengirimkan tautan untuk mereset kata sandi ke email tersebut.'
                         : 'Enter your account email. We will send a password reset link to that email.',
-                    style: TextStyle(color: palette.inkMuted, fontSize: 13),
+                    style: TextStyle(color: bodyColor, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: resetEmailController,
                     keyboardType: TextInputType.emailAddress,
-                    style: TextStyle(color: palette.ink),
-                    decoration: InputDecoration(
+                    style: TextStyle(color: titleColor),
+                    decoration: _authInputDecoration(
                       hintText: 'Email',
-                      hintStyle: TextStyle(color: palette.inkMuted),
-                      prefixIcon: Icon(
-                        Icons.email_outlined,
-                        color: palette.inkMuted,
-                      ),
-                      filled: true,
-                      fillColor: palette.canvas.withValues(alpha: 0.5),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
+                      icon: Icons.email_outlined,
+                      isLight: isLight,
+                      palette: palette,
                     ),
                   ),
                 ],
@@ -164,7 +197,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       : () => Navigator.of(dialogContext).pop(),
                   child: Text(
                     isId ? 'Batal' : 'Cancel',
-                    style: TextStyle(color: palette.inkMuted),
+                    style: TextStyle(
+                      color: cancelColor,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 ElevatedButton(
@@ -221,8 +257,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: palette.action,
-                    foregroundColor: palette.onAction,
+                    backgroundColor: const Color(0xFFC93B2B),
+                    foregroundColor: const Color(0xFFFFFFFF),
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -231,9 +268,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFFFFFFFF),
+                          ),
                         )
-                      : Text(isId ? 'Kirim' : 'Send'),
+                      : Text(
+                          isId ? 'Kirim' : 'Send',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                 ),
               ],
             );
@@ -246,325 +289,333 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final bgColor = isLight ? const Color(0xFFF8FAFC) : palette.canvas;
+    final inkColor = isLight ? const Color(0xFF0F172A) : palette.ink;
+    final mutedColor = isLight ? const Color(0xFF64748B) : palette.inkMuted;
+    final cardColor = isLight ? const Color(0xFFFFFFFF) : palette.sheet;
+    final borderColor = isLight
+        ? const Color(0xFFE2E8F0)
+        : palette.inkMuted.withValues(alpha: 0.25);
+    const terracotta = Color(0xFFC93B2B);
+
     return ValueListenableBuilder<String>(
       valueListenable: globalLanguage,
       builder: (context, langCode, _) {
         final isId = langCode == 'id';
         return Scaffold(
-          backgroundColor: palette.canvas,
-          body: Stack(
-            children: [
-              // 1. Header Bagian Atas
-              Container(
-                // A fixed 35% header overflowed on short screens; a min height
-                // lets it grow instead.
-                constraints: BoxConstraints(
-                  minHeight: MediaQuery.sizeOf(context).height * 0.35,
-                ),
-                width: double.infinity,
-                color: palette.action,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 48,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 12),
-                    Row(
+          backgroundColor: bgColor,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 1. Header Bagian Atas (Light Minimalist)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: palette.onAction.withValues(alpha: 0.24),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            Icons.checkroom,
-                            color: palette.onAction,
-                            size: 28,
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: terracotta.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.checkroom,
+                                color: terracotta,
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              "GayaKu",
+                              style: GoogleFonts.bricolageGrotesque(
+                                fontSize: 24,
+                                height: 30 / 24,
+                                fontWeight: FontWeight.bold,
+                                color: inkColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          isId ? 'Masuk' : 'Sign In',
+                          style: GoogleFonts.bricolageGrotesque(
+                            fontSize: 32,
+                            height: 38 / 32,
+                            fontWeight: FontWeight.bold,
+                            color: inkColor,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(height: 6),
                         Text(
-                          "GayaKu",
-                          style: GoogleFonts.bricolageGrotesque(
-                            fontSize: 24,
-                            height: 30 / 24,
-                            fontWeight: FontWeight.bold,
-                            color: palette.onAction,
+                          isId ? 'Masuk untuk temukan padu padan terbaikmu.' : 'Sign in to discover amazing outfits around you.',
+                          style: TextStyle(
+                            color: mutedColor,
+                            fontSize: 14,
+                            height: 20 / 14,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                    Text(
-                      isId ? 'Masuk' : 'Sign In',
-                      style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 32,
-                        height: 38 / 32,
-                        fontWeight: FontWeight.bold,
-                        color: palette.onAction,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isId
-                          ? 'Masuk untuk temukan padu padan terbaikmu.'
-                          : 'Sign in to discover amazing outfits around you.',
-                      style: TextStyle(
-                        color: palette.onAction.withValues(alpha: 0.85),
-                        fontSize: 13,
-                        height: 18 / 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+                  const SizedBox(height: 24),
 
-              // 2. Card Form Melayang (Overlapping Card)
-              SingleChildScrollView(
-                child: Column(
-                  children: [
-                    SizedBox(height: MediaQuery.of(context).size.height * 0.28),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: palette.sheet,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: const [AppDecorations.cardShadow],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Input Email
-                          TextField(
-                            controller: _emailController,
-                            style: GoogleFonts.inter(
-                              fontSize: 16,
-                              height: 23 / 16,
-                              color: palette.ink,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Email',
-                              hintStyle: GoogleFonts.inter(
-                                fontSize: 16,
-                                height: 23 / 16,
-                                color: palette.inkMuted,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.email_outlined,
-                                size: 22,
-                                color: palette.inkMuted,
-                              ),
-                              filled: true,
-                              fillColor: palette.canvas.withValues(alpha: 0.5),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
+                  // 2. Card Form Bersih
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: borderColor),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isLight ? 0.05 : 0.25,
                           ),
-                          const SizedBox(height: 16),
-
-                          // Input Password
-                          TextField(
-                            controller: _passwordController,
-                            obscureText: true,
-                            style: GoogleFonts.inter(
-                              fontSize: 16,
-                              height: 23 / 16,
-                              color: palette.ink,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: isId ? 'Kata Sandi' : 'Password',
-                              hintStyle: GoogleFonts.inter(
-                                fontSize: 16,
-                                height: 23 / 16,
-                                color: palette.inkMuted,
-                              ),
-                              prefixIcon: Icon(
-                                Icons.lock_outline,
-                                size: 22,
-                                color: palette.inkMuted,
-                              ),
-                              filled: true,
-                              fillColor: palette.canvas.withValues(alpha: 0.5),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Input Email
+                        TextField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            height: 22 / 15,
+                            color: inkColor,
                           ),
-                          const SizedBox(height: 20),
+                          decoration: _authInputDecoration(
+                            hintText: 'Email',
+                            icon: Icons.email_outlined,
+                            isLight: isLight,
+                            palette: palette,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
 
-                          // Tombol Sign In
-                          ElevatedButton(
-                            onPressed: _busy ? null : _signIn,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: palette.action,
-                              foregroundColor: palette.onAction,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
+                        // Input Password
+                        TextField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            height: 22 / 15,
+                            color: inkColor,
+                          ),
+                          decoration: _authInputDecoration(
+                            hintText: isId ? 'Kata Sandi' : 'Password',
+                            icon: Icons.lock_outline,
+                            isLight: isLight,
+                            palette: palette,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Forgot Password Link
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () =>
+                                _showForgotPasswordDialog(context, palette),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 4,
                               ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             child: Text(
-                              isId ? 'Masuk' : 'Sign In',
-                              style: TextStyle(
-                                color: palette.onAction,
+                              isId ? 'Lupa Kata Sandi?' : 'Forgot Password?',
+                              style: const TextStyle(
+                                color: terracotta,
                                 fontSize: 13,
-                                height: 18 / 13,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 12),
+                        ),
+                        const SizedBox(height: 16),
 
-                          // Forgot Password Link
-                          Align(
-                            alignment: Alignment.center,
-                            child: TextButton(
-                              onPressed: () =>
-                                  _showForgotPasswordDialog(context, palette),
-                              child: Text(
-                                isId ? 'Lupa Kata Sandi?' : 'Forgot Password?',
-                                style: TextStyle(
-                                  color: palette.inkMuted,
-                                  fontSize: 13,
-                                  height: 18 / 13,
-                                ),
-                              ),
+                        // Tombol Sign In
+                        ElevatedButton(
+                          onPressed: _busy ? null : _signIn,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: terracotta,
+                            foregroundColor: const Color(0xFFFFFFFF),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
                             ),
                           ),
-                          const SizedBox(height: 8),
-
-                          // Pembatas "Or connect using"
-                          Row(
-                            children: [
-                              const Expanded(child: Divider()),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                ),
-                                child: Text(
-                                  isId
-                                      ? 'Atau masuk dengan'
-                                      : 'Or connect using',
-                                  style: TextStyle(
-                                    color: palette.inkMuted,
-                                    fontSize: 11,
-                                    height: 15 / 11,
-                                  ),
-                                ),
-                              ),
-                              const Expanded(child: Divider()),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Tombol Sosial Media / Google
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              _buildSocialButton(
-                                icon: Icons.g_mobiledata,
-                                color: palette.ink,
-                                onTap: _busy ? () {} : _signInWithGoogle,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Link ke Registrasi
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          isId
-                              ? 'Belum punya akun? '
-                              : "Don't have an account? ",
-                          style: TextStyle(
-                            fontSize: 16,
-                            height: 23 / 16,
-                            color: palette.inkMuted,
+                          child: Text(
+                            isId ? 'Masuk' : 'Sign In',
+                            style: const TextStyle(
+                              color: Color(0xFFFFFFFF),
+                              fontSize: 15,
+                              height: 20 / 15,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => const RegisterScreen(),
+                        const SizedBox(height: 20),
+
+                        // Pembatas "Or connect using"
+                        Row(
+                          children: [
+                            Expanded(child: Divider(color: borderColor)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
                               ),
-                            );
-                          },
-                          child: Text(
-                            isId ? 'Daftar' : 'Sign Up',
-                            style: TextStyle(
-                              fontSize: 16,
-                              height: 23 / 16,
-                              fontWeight: FontWeight.bold,
-                              color: palette.ink,
+                              child: Text(
+                                isId ? 'Atau masuk dengan' : 'Or connect using',
+                                style: TextStyle(
+                                  color: mutedColor,
+                                  fontSize: 12,
+                                  height: 16 / 12,
+                                ),
+                              ),
                             ),
-                          ),
+                            Expanded(child: Divider(color: borderColor)),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Tombol Google Sign-In
+                        _buildGoogleButton(
+                          label: isId
+                              ? 'Masuk dengan Google'
+                              : 'Continue with Google',
+                          inkColor: inkColor,
+                          borderColor: borderColor,
+                          cardColor: cardColor,
+                          onTap: _busy ? () {} : _signInWithGoogle,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: () {
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Link ke Registrasi
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        isId ? 'Belum punya akun? ' : "Don't have an account? ",
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 22 / 15,
+                          color: mutedColor,
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => const OnboardingScreen(),
+                              builder: (_) => const RegisterScreen(),
                             ),
                           );
                         },
-                        icon: Icon(
-                          Icons.menu_book_outlined,
-                          size: 18,
-                          color: palette.inkMuted,
-                        ),
-                        label: Text(
-                          isId ? 'Lihat Panduan Aplikasi' : 'View App Guide',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: palette.inkMuted,
+                        child: Text(
+                          isId ? 'Daftar' : 'Sign Up',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            height: 22 / 15,
+                            fontWeight: FontWeight.bold,
+                            color: terracotta,
                           ),
                         ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const OnboardingScreen(),
+                          ),
+                        );
+                      },
+                      icon: Icon(
+                        Icons.menu_book_outlined,
+                        size: 18,
+                        color: mutedColor,
+                      ),
+                      label: Text(
+                        isId ? 'Lihat Panduan Aplikasi' : 'View App Guide',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: mutedColor,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 24),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _buildSocialButton({
-    required IconData icon,
-    required Color color,
+  Widget _buildGoogleButton({
+    required String label,
+    required Color inkColor,
+    required Color borderColor,
+    required Color cardColor,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(12),
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: cardColor,
+        foregroundColor: inkColor,
+        minimumSize: const Size(double.infinity, 52),
+        side: BorderSide(color: borderColor, width: 1.2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: Container(
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(6),
         ),
-        child: Icon(icon, color: color, size: 28),
+        child: const Text(
+          'G',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF0F172A),
+          ),
+        ),
+      ),
+      label: Text(
+        label,
+        style: GoogleFonts.inter(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: inkColor,
+        ),
       ),
     );
   }

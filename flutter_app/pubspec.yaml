@@ -41,6 +41,7 @@ dependencies:
   sqflite: ^2.4.4+2
   path_provider: ^2.1.6
   shared_preferences: ^2.3.0
+  video_player: ^2.9.2
 
 dependency_overrides:
   # sqlite3 3.5.2 ships release artefacts that no longer match its own pinned
@@ -73,6 +74,7 @@ flutter:
   assets:
     - assets/google_fonts/
     - assets/models/
+    - assets/videos/GAYAKU_Brand_Intro.mp4
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

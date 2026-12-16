@@ -25,9 +25,11 @@ void main() {
     expect(find.byType(LoginScreen), findsNothing);
   });
 
-  testWidgets('no session still lands on the login form', (tester) async {
+  testWidgets('no session starts on intro and lands on the login form', (
+    tester,
+  ) async {
     await tester.pumpWidget(const GayakuApp());
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.byType(LoginScreen), findsOneWidget);
   });

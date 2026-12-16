@@ -73,7 +73,12 @@ class _HomeBottomNavState extends State<HomeBottomNav> {
   static const _barHeight = 56.0;
   static const _barProtrusion = 12.0;
   static const _scanSize = 48.0;
-  static const _notchRadius = 32.0;
+
+  /// The notch shares the scan button's centre so the curve follows the
+  /// circle with an even gap all the way around it.
+  static const _scanCenterY = _scanSize / 2 - _barProtrusion;
+  static const _notchGap = 6.0;
+  static const _notchRadius = _scanSize / 2 + _notchGap;
 
   static List<_MenuChoice> get _choices => [
     (
@@ -205,7 +210,10 @@ class _HomeBottomNavState extends State<HomeBottomNav> {
             height: _barHeight,
             child: PhysicalShape(
               key: _barKey,
-              clipper: const _CurvedNavClipper(notchRadius: _notchRadius),
+              clipper: const _CurvedNavClipper(
+                notchRadius: _notchRadius,
+                notchCenterY: _scanCenterY,
+              ),
               color: palette.sheet,
               elevation: 8,
               shadowColor: palette.ink.withValues(alpha: 0.24),
@@ -277,9 +285,13 @@ class _HomeBottomNavState extends State<HomeBottomNav> {
 /// Cuts a shallow semicircle out of the top centre of the bar so the scan
 /// button sits inside the curve instead of on top of a straight edge.
 class _CurvedNavClipper extends CustomClipper<Path> {
-  const _CurvedNavClipper({required this.notchRadius});
+  const _CurvedNavClipper({
+    required this.notchRadius,
+    required this.notchCenterY,
+  });
 
   final double notchRadius;
+  final double notchCenterY;
 
   @override
   Path getClip(Size size) {
@@ -289,14 +301,18 @@ class _CurvedNavClipper extends CustomClipper<Path> {
       );
     final notch = Path()
       ..addOval(
-        Rect.fromCircle(center: Offset(size.width / 2, 0), radius: notchRadius),
+        Rect.fromCircle(
+          center: Offset(size.width / 2, notchCenterY),
+          radius: notchRadius,
+        ),
       );
     return Path.combine(PathOperation.difference, bar, notch);
   }
 
   @override
   bool shouldReclip(_CurvedNavClipper oldClipper) =>
-      oldClipper.notchRadius != notchRadius;
+      oldClipper.notchRadius != notchRadius ||
+      oldClipper.notchCenterY != notchCenterY;
 }
 
 /// The menu itself: a flat-bottomed card that continues the pill's surface.

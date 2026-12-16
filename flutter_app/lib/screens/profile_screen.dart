@@ -6,7 +6,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../navigation.dart';
+import '../models/wardrobe.dart';
 import '../services/auth_service.dart';
+import '../state/outfit_store.dart';
+import '../state/planner_store.dart';
+import '../state/wardrobe_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/home_bottom_nav.dart';
 import '../widgets/app_snackbar.dart';
@@ -852,98 +856,96 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // --- APP BAR / HEADER ---
-                        Row(
-                          children: [
-                            IconButton(
-                              icon: Icon(
-                                Icons.arrow_back,
-                                size: 22,
-                                color: palette.ink,
-                              ),
-                              // Inside the shell there is no route to pop:
-                              // the arrow is the way back to home.
-                              onPressed: () => navEmbedded(context)
-                                  ? openNavDestination(context, 0)
-                                  : Navigator.maybePop(context),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              isId ? 'Pengaturan' : 'Settings',
-                              style: GoogleFonts.bricolageGrotesque(
-                                fontSize: 20,
-                                height: 26 / 20,
-                                fontWeight: FontWeight.bold,
-                                color: palette.ink,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          isId ? 'Profil' : 'Profile',
+                          style: GoogleFonts.bricolageGrotesque(
+                            fontSize: 24,
+                            height: 30 / 24,
+                            fontWeight: FontWeight.bold,
+                            color: palette.ink,
+                          ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
 
                         // --- PROFILE HEADER ---
-                        Row(
-                          children: [
-                            Stack(
-                              children: [
-                                _buildAvatarWidget(
-                                  palette,
-                                  size: 72,
-                                  fontSize: 32,
-                                ),
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: GestureDetector(
-                                    onTap: () =>
-                                        _showEditProfileBottomSheet(palette),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(5),
-                                      decoration: BoxDecoration(
-                                        color: palette.accent,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: palette.canvas,
-                                          width: 2,
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: palette.sheet,
+                            borderRadius: AppRadius.panel,
+                            boxShadow: const [AppDecorations.panelShadow],
+                          ),
+                          child: Row(
+                            children: [
+                              Stack(
+                                children: [
+                                  _buildAvatarWidget(
+                                    palette,
+                                    size: 64,
+                                    fontSize: 28,
+                                  ),
+                                  Positioned(
+                                    bottom: 0,
+                                    right: 0,
+                                    child: GestureDetector(
+                                      onTap: () =>
+                                          _showEditProfileBottomSheet(palette),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(5),
+                                        decoration: BoxDecoration(
+                                          color: palette.accent,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: palette.sheet,
+                                            width: 2,
+                                          ),
                                         ),
-                                      ),
-                                      child: Icon(
-                                        Icons.edit,
-                                        size: 18,
-                                        color: palette.onAccent,
+                                        child: Icon(
+                                          Icons.edit,
+                                          size: 16,
+                                          color: palette.onAccent,
+                                        ),
                                       ),
                                     ),
                                   ),
+                                ],
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _userName,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.bricolageGrotesque(
+                                        fontSize: 24,
+                                        height: 30 / 24,
+                                        fontWeight: FontWeight.bold,
+                                        color: palette.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      authService.currentUser?.email ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        height: 18 / 13,
+                                        color: palette.inkMuted,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
-                            const SizedBox(width: 16),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _userName,
-                                  style: GoogleFonts.bricolageGrotesque(
-                                    fontSize: 32,
-                                    height: 38 / 32,
-                                    fontWeight: FontWeight.bold,
-                                    color: palette.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  authService.currentUser?.email ?? '',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    height: 15 / 11,
-                                    color: palette.ink.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 12),
+                        _ProfileStats(isId: isId),
+                        const SizedBox(height: 24),
 
                         // --- SECTION: PERSONALIZATION ---
                         _sectionTitle(
@@ -1139,6 +1141,101 @@ class _ProfileScreenState extends State<ProfileScreen> {
         trailing: Icon(Icons.chevron_right, color: palette.inkMuted, size: 22),
         onTap: onTap,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    );
+  }
+}
+
+class _ProfileStats extends StatelessWidget {
+  const _ProfileStats({required this.isId});
+
+  final bool isId;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: ValueListenableBuilder<List<WardrobeItem>>(
+            valueListenable: wardrobeItems,
+            builder: (context, items, _) => _ProfileStat(
+              value: items.length,
+              label: isId ? 'Item' : 'Items',
+              background: palette.accentTint,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: ValueListenableBuilder<List<SavedOutfit>>(
+            valueListenable: savedOutfits,
+            builder: (context, outfits, _) => _ProfileStat(
+              value: outfits.length,
+              label: isId ? 'Kombinasi' : 'Looks',
+              background: palette.surfaceMuted,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: ValueListenableBuilder<Map<DateTime, PlannerEntry>>(
+            valueListenable: plannerEntries,
+            builder: (context, entries, _) => _ProfileStat(
+              value: entries.length,
+              label: isId ? 'Terencana' : 'Planned',
+              background: palette.sheet,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({
+    required this.value,
+    required this.label,
+    required this.background,
+  });
+
+  final int value;
+  final String label;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: AppRadius.field,
+      ),
+      child: Column(
+        children: [
+          Text(
+            '$value',
+            style: GoogleFonts.bricolageGrotesque(
+              fontSize: 20,
+              height: 26 / 20,
+              fontWeight: FontWeight.bold,
+              color: palette.ink,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              height: 15 / 11,
+              color: palette.inkMuted,
+            ),
+          ),
+        ],
       ),
     );
   }

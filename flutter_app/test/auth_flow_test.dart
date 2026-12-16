@@ -112,6 +112,11 @@ void main() {
       (widget) => widget is Text && options.contains(widget.data),
     );
 
+    expect(textAnyOf(['Profil', 'Profile']), findsWidgets);
+    expect(textAnyOf(['Item', 'Items']), findsOneWidget);
+    expect(textAnyOf(['Kombinasi', 'Looks']), findsOneWidget);
+    expect(textAnyOf(['Terencana', 'Planned']), findsOneWidget);
+
     final logoutButton = textAnyOf(['Log Out', 'Keluar Akun']);
     await tester.ensureVisible(logoutButton);
     await tester.tap(logoutButton);

@@ -7,8 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'navigation.dart';
-import 'screens/login_screen.dart';
-import 'screens/onboarding_screen.dart';
+import 'screens/splash_intro_screen.dart';
 import 'screens/update_password_screen.dart';
 import 'services/auth_service.dart';
 import 'services/outfit_service.dart';
@@ -202,9 +201,7 @@ class GayakuApp extends StatelessWidget {
               // form while the token is alive made every relaunch look like a logout.
               home: authService.currentUser != null
                   ? const NavShell()
-                  : (hasSeenOnboarding
-                        ? const LoginScreen()
-                        : const OnboardingScreen()),
+                  : SplashIntroScreen(hasSeenOnboarding: hasSeenOnboarding),
             );
           },
         );

@@ -155,7 +155,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AuthBrand(logoSize: 80),
+              const AuthBrand(),
               const SizedBox(height: 20),
               AuthFormCard(
                 child: Column(

@@ -71,7 +71,7 @@ class AuthScaffold extends StatelessWidget {
 }
 
 class AuthBrand extends StatelessWidget {
-  const AuthBrand({super.key, this.logoSize = 88});
+  const AuthBrand({super.key, this.logoSize = 84});
 
   final double logoSize;
 
@@ -80,21 +80,15 @@ class AuthBrand extends StatelessWidget {
     final palette = AppColors.of(context);
     return Column(
       children: [
-        Container(
+        SizedBox(
           width: logoSize,
           height: logoSize,
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.panel,
-            boxShadow: const [AppDecorations.panelShadow],
-          ),
-          child: ClipRRect(
-            borderRadius: AppRadius.panel,
-            child: Image.asset(
-              gayakuLogoAsset,
-              key: const ValueKey('auth-logo'),
-              fit: BoxFit.cover,
-              semanticLabel: 'GayaKu',
-            ),
+          child: Image.asset(
+            gayakuLogoAsset,
+            key: const ValueKey('auth-logo'),
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+            semanticLabel: 'GayaKu',
           ),
         ),
         const SizedBox(height: 12),

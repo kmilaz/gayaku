@@ -15,8 +15,9 @@ library;
 /// Formality and the occasions a garment type starts with.
 typedef GarmentDefaults = ({int formality, List<String> occasions});
 
-/// One row per Subcategory in the scanner contract (`labels.json`), plus the
-/// `Rompi` and `Sepatu` labels the 12-class asset still predicts.
+/// One row per Subcategory in the scanner contract (`ml_workspace/scanner_v2/labels.json`).
+/// `Rompi` and `Sepatu` are kept for items saved by earlier classifier versions; the
+/// shipped 17-class model no longer predicts them.
 ///
 /// These are starting values chosen so that the pairs the recommender offers
 /// read sensibly out of the box; they are not measured. Editing them changes

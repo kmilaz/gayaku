@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 /// The five slots a scanned garment can land in.
 ///
-/// `id` is both the value `labels.json` maps each of the 18 YOLO labels to and
-/// the string stored in `wardrobe_items.category`, so no translation layer sits
-/// between the model output and the database.
+/// `id` is both the value the scanner label map resolves to and the string stored in
+/// `wardrobe_items.category`, so no translation layer sits between the label and the
+/// database.
 enum GarmentCategory {
   tops('Tops'),
   bottoms('Bottoms'),
@@ -35,7 +35,7 @@ class ScanResult {
     required this.cutoutPng,
   });
 
-  /// Winning class, one of the 18 in `labels.json`, e.g. `t_shirt`.
+  /// Winning garment class from the shipped classifier, e.g. `Kemeja`.
   final String label;
 
   final GarmentCategory category;

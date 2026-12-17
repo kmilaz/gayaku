@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter_app/screens/home_screen.dart';
 import 'package:flutter_app/screens/login_screen.dart';
@@ -48,6 +49,10 @@ class _FailingAuthService implements AuthService {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
+  });
+
   // The service is a global so the screens stay widget-only; reset it so one
   // test cannot leak its backend into the next.
   tearDown(() => useAuthService(DemoAuthService()));
@@ -85,6 +90,10 @@ void main() {
     await tester.enterText(find.byType(TextField).at(2), 'Rahasia123');
     await tester.ensureVisible(find.widgetWithText(ElevatedButton, 'Daftar'));
     await tester.tap(find.widgetWithText(ElevatedButton, 'Daftar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Lewati'), findsOneWidget);
+    await tester.tap(find.text('Lewati'));
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);

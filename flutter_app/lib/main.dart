@@ -9,7 +9,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'closet_intro.dart';
 import 'navigation.dart';
 import 'screens/login_screen.dart';
-import 'screens/onboarding_screen.dart';
 import 'screens/update_password_screen.dart';
 import 'services/auth_service.dart';
 import 'services/outfit_service.dart';
@@ -264,9 +263,7 @@ class _ClosetLaunchGateState extends State<_ClosetLaunchGate> {
     final launch = widget.launch;
     if (launch.value == _ClosetLaunchPhase.handled) return;
 
-    if (_signedIn ||
-        !widget.hasSeenOnboarding ||
-        MediaQuery.disableAnimationsOf(context)) {
+    if (_signedIn || MediaQuery.disableAnimationsOf(context)) {
       launch.value = _ClosetLaunchPhase.handled;
       return;
     }
@@ -282,7 +279,6 @@ class _ClosetLaunchGateState extends State<_ClosetLaunchGate> {
           return const _StartupGate();
         }
         if (_signedIn) return const NavShell();
-        if (!widget.hasSeenOnboarding) return const OnboardingScreen();
         if (phase == _ClosetLaunchPhase.playing) {
           return ClosetIntro(
             child: const LoginScreen(),

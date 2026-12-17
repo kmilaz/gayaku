@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'package:flutter_app/closet_intro.dart';
@@ -151,17 +152,18 @@ void main() {
     },
   );
 
-  testWidgets('new onboarding skips the intro', (tester) async {
+  testWidgets('first-time user plays intro before login', (tester) async {
     tester.view.physicalSize = const Size(640, 1000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const GayakuApp(hasSeenOnboarding: false));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
 
-    expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(find.byType(ClosetIntro), findsNothing);
-    expect(fake.createCount, 0);
+    expect(find.byType(ClosetIntro), findsOneWidget);
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(fake.createCount, 1);
   });
 
   testWidgets('reduced motion goes straight to login without video', (
@@ -186,6 +188,7 @@ void main() {
   testWidgets('authentication change during playback cancels the intro', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'has_seen_onboarding': true});
     final service = _StreamingAuthService();
     addTearDown(() async {
       await service.close();
@@ -208,7 +211,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(OnboardingScreen), findsOneWidget);
     expect(find.byType(ClosetIntro), findsNothing);
     await settleDisposal(tester);
     expect(fake.disposeCount, 1);

@@ -3,9 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
-import '../navigation.dart';
 import '../widgets/auth_widgets.dart';
 import 'login_screen.dart';
+import 'onboarding_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -104,8 +104,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Navigator.of(context).pop();
         return;
       }
-      Navigator.of(context)
-          .pushReplacement(MaterialPageRoute(builder: (_) => const NavShell()));
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+      );
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)

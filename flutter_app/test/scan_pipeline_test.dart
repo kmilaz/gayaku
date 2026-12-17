@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
+import 'package:flutter_app/logic/garment_labels.dart';
 import 'package:flutter_app/logic/scan_pipeline.dart';
 
 /// Builds an RGBA buffer from `(r,g,b,a)` tuples.
@@ -432,6 +433,38 @@ void main() {
       const a = Rect.fromLTRB(0, 0, 2, 2);
       const b = Rect.fromLTRB(1, 0, 3, 2);
       expect(boxIou(a, b), closeTo(2 / 6, 1e-9));
+    });
+  });
+
+  group('classifier labels', () {
+    test('maps a garment label to its Category', () {
+      final decoded = decodeClassifierIndex(
+        garmentCategories.indexOf('Kemeja'),
+      );
+      expect(decoded.label, 'Kemeja');
+      expect(decoded.refusal, isNull);
+      expect(garmentLabelCategory['Kemeja'], 'Tops');
+    });
+
+    test('reject classes carry a refusal message and no Category', () {
+      for (final entry in {
+        'Bukan_Pakaian': 'Ini sepertinya bukan pakaian.',
+        'Belum_Didukung': 'Jenis pakaian ini belum didukung.',
+      }.entries) {
+        final index = garmentCategories.indexOf(entry.key);
+        expect(index, isNonNegative, reason: entry.key);
+        final decoded = decodeClassifierIndex(index);
+        expect(decoded.label, entry.key);
+        expect(decoded.refusal, entry.value);
+        expect(garmentLabelCategory.containsKey(entry.key), isFalse);
+      }
+    });
+
+    test('an out-of-range classifier index is refused', () {
+      expect(
+        () => decodeClassifierIndex(garmentCategories.length),
+        throwsA(isA<ScanFailure>()),
+      );
     });
   });
 

@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Generate flutter_app/lib/logic/garment_labels.dart from the class list and labels.json.
 
-The class list (`artifacts/classes.json`) is written by `prepare_data.py` and holds the
-classifier's output order: `labels[i]` is the label the model's score `i` refers to. The
-generated Dart file mirrors that order, so regenerating it is what keeps the app and the
-exported model in step (see ml_workspace/README.md).
+The class list (`scanner_v2/classes.json`) holds the classifier's output order:
+`labels[i]` is the label the model's score `i` refers to. The generated Dart file mirrors
+that order, so regenerating it is what keeps the app and the exported model in step (see
+ml_workspace/README.md).
+
+The labels file may be the catalogue form with a `labels` list or the scanner-v2 form with
+`classes` and `rejects` maps. A reject class (`Bukan_Pakaian`, `Belum_Didukung`) has no
+Category; the generated Dart file carries its message instead so the scan pipeline can
+drop that crop and show the user why.
 
     python ml_workspace/scripts/gen_dart_labels.py            # writes the Dart file
     python ml_workspace/scripts/gen_dart_labels.py --check     # fails if it is stale
 
-Exits non-zero when a label in the class list has no entry in labels.json, when an entry
-cannot be resolved to one of the five Categories, or when the shipped
+Exits non-zero when a label in the class list has no entry in labels.json, when a garment
+entry cannot be resolved to one of the five Categories, or when the shipped
 `flutter_app/assets/models/garment_classifier.tflite` scores a different number of classes
 than the list has labels -- that last check is what stops a class list and the weights it
 describes from drifting apart.
@@ -37,6 +42,9 @@ CATEGORY_DOC = (
     "(Tops, Bottoms, Outerwear, Shoes, Accessories).\n"
 )
 NAME_DOC = "/// Model label -> Indonesian display name shown in the scanner's name row.\n"
+REJECT_DOC = (
+    "/// Model labels that refuse a crop: the scan pipeline drops the item and shows the message.\n"
+)
 
 
 class CodegenError(Exception):
@@ -66,11 +74,55 @@ def class_labels(classes_doc: dict, classes_path: Path) -> list[str]:
 
 
 def label_index(labels_doc: dict, labels_path: Path) -> dict[str, dict]:
-    """Map every catalogue label to its Category/name, rejecting contradictory rows."""
+    """Map every model label to its Category/name and optional refusal message.
+
+    Supports both label files in the repository:
+    - catalogue form: `{"labels": [{"label", "category", "name", ...}]}`
+    - scanner-v2 form: `{"classes": {label: {"category", "name"}}, "rejects": {label: {"name", "message"}}}`
+    """
+    if labels_doc.get("classes") is not None:
+        classes = labels_doc.get("classes")
+        rejects = labels_doc.get("rejects") or {}
+        if not isinstance(classes, dict) or not classes:
+            raise CodegenError(f"{labels_path}: expected a non-empty 'classes' map")
+        if not isinstance(rejects, dict):
+            raise CodegenError(f"{labels_path}: 'rejects' must be a map")
+        index: dict[str, dict] = {}
+        for label, entry in classes.items():
+            if not isinstance(entry, dict):
+                raise CodegenError(f"{labels_path}: malformed class entry {label!r}")
+            name, category = entry.get("name"), entry.get("category")
+            if not isinstance(name, str) or not name:
+                raise CodegenError(f"{labels_path}: {label!r} has no display name")
+            if not isinstance(category, str) or not category:
+                raise CodegenError(f"{labels_path}: {label!r} has no Category")
+            index[label] = {
+                "category": category,
+                "name": name,
+                "reject": False,
+            }
+        for label, entry in rejects.items():
+            if not isinstance(entry, dict):
+                raise CodegenError(f"{labels_path}: malformed reject entry {label!r}")
+            name, message = entry.get("name"), entry.get("message")
+            if not isinstance(name, str) or not name:
+                raise CodegenError(f"{labels_path}: reject {label!r} has no display name")
+            if not isinstance(message, str) or not message:
+                raise CodegenError(f"{labels_path}: reject {label!r} has no message")
+            if label in index:
+                raise CodegenError(f"{labels_path}: {label!r} is both a class and a reject")
+            index[label] = {
+                "category": None,
+                "name": name,
+                "reject": True,
+                "message": message,
+            }
+        return index
+
     entries = labels_doc.get("labels")
     if not isinstance(entries, list) or not entries:
         raise CodegenError(f"{labels_path}: expected a non-empty 'labels' list")
-    index: dict[str, dict] = {}
+    index = {}
     for entry in entries:
         try:
             label, category, name = entry["label"], entry["category"], entry["name"]
@@ -85,27 +137,32 @@ def label_index(labels_doc: dict, labels_path: Path) -> dict[str, dict]:
                 f"({previous['category']}, {previous['name']!r}) and ({category}, {name!r}); "
                 "labels shared by two datasets must agree"
             )
-        index[label] = {"category": category, "name": name}
+        index[label] = {"category": category, "name": name, "reject": False}
     return index
 
 
-def resolve(classes: list[str], index: dict[str, dict]) -> list[tuple[str, str, str]]:
-    rows: list[tuple[str, str, str]] = []
+def resolve(
+    classes: list[str], index: dict[str, dict]
+) -> list[tuple[str, str | None, str, str | None]]:
+    rows: list[tuple[str, str | None, str, str | None]] = []
     missing = [label for label in classes if label not in index]
     if missing:
         raise CodegenError(
             "no entry in labels.json for classifier classes: "
             + ", ".join(repr(label) for label in missing)
-            + " -- add them to ml_workspace/labels.json (keep:true) and rerun"
+            + " -- add them to the labels file and rerun"
         )
     for label in classes:
         entry = index[label]
+        if entry.get("reject"):
+            rows.append((label, None, entry["name"], entry["message"]))
+            continue
         if entry["category"] not in CATEGORIES:
             raise CodegenError(
-                f"{label!r} maps to {entry['category']!r}; a classifier class must map to one "
+                f"{label!r} maps to {entry['category']!r}; a garment class must map to one "
                 f"of {', '.join(CATEGORIES)}"
             )
-        rows.append((label, entry["category"], entry["name"]))
+        rows.append((label, entry["category"], entry["name"], None))
     return rows
 
 
@@ -149,13 +206,22 @@ def dart_string(value: str) -> str:
     return f"'{escaped}'"
 
 
-def render(rows: list[tuple[str, str, str]]) -> str:
-    categories = "".join(f"  {dart_string(label)},\n" for label, _, _ in rows)
+def render(rows: list[tuple[str, str | None, str, str | None]]) -> str:
+    categories = "".join(f"  {dart_string(label)},\n" for label, _, _, _ in rows)
     category_map = "".join(
-        f"  {dart_string(label)}: {dart_string(category)},\n" for label, category, _ in rows
+        f"  {dart_string(label)}: {dart_string(category)},\n"
+        for label, category, _, _ in rows
+        if category is not None
     )
     name_map = "".join(
-        f"  {dart_string(label)}: {dart_string(name)},\n" for label, _, name in rows
+        f"  {dart_string(label)}: {dart_string(name)},\n"
+        for label, category, name, _ in rows
+        if category is not None
+    )
+    reject_map = "".join(
+        f"  {dart_string(label)}: {dart_string(message)},\n"
+        for label, _, _, message in rows
+        if message is not None
     )
     return (
         HEADER
@@ -170,6 +236,10 @@ def render(rows: list[tuple[str, str, str]]) -> str:
         + NAME_DOC
         + "const garmentLabelName = <String, String>{\n"
         + name_map
+        + "};\n\n"
+        + REJECT_DOC
+        + "const garmentRejectMessages = <String, String>{\n"
+        + reject_map
         + "};\n"
     )
 
@@ -179,13 +249,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--classes",
         type=Path,
-        default=REPO_ROOT / "ml_workspace" / "artifacts" / "classes.json",
-        help="class list written by prepare_data.py (default: %(default)s)",
+        default=REPO_ROOT / "ml_workspace" / "scanner_v2" / "classes.json",
+        help="class list for the shipped classifier (default: %(default)s)",
     )
     parser.add_argument(
         "--labels",
         type=Path,
-        default=REPO_ROOT / "ml_workspace" / "labels.json",
+        default=REPO_ROOT / "ml_workspace" / "scanner_v2" / "labels.json",
         help="semantic label table (default: %(default)s)",
     )
     parser.add_argument(
@@ -212,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
             class_labels(read_json(args.classes), args.classes),
             label_index(read_json(args.labels), args.labels),
         )
-        check_model(args.model, [label for label, _, _ in rows])
+        check_model(args.model, [label for label, _, _, _ in rows])
     except CodegenError as exc:
         print(f"gen_dart_labels: {exc}", file=sys.stderr)
         return 1

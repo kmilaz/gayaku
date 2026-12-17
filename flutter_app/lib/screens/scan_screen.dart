@@ -25,10 +25,8 @@ import '../widgets/app_snackbar.dart';
 /// screen without loading real `.tflite` files.
 typedef GarmentScanner = Future<ScanResult> Function(Uint8List photoBytes);
 
-/// Runs the models over one photo and returns every garment the detector found.
-typedef GarmentScannerAll = Future<List<ScanResult>> Function(
-  Uint8List photoBytes,
-);
+/// Runs the models over one photo and returns garments plus any refusal messages.
+typedef GarmentScannerAll = Future<ScanBatch> Function(Uint8List photoBytes);
 
 /// Gets photo bytes from the camera or the gallery.
 typedef PhotoPicker = Future<Uint8List?> Function(ImageSource source);
@@ -83,6 +81,7 @@ class _ScanScreenState extends State<ScanScreen> {
   final List<_Draft> _drafts = [];
   int _index = 0;
   String? _error;
+  String? _notice;
 
   static const _scanGuideSeenKey = 'has_seen_scan_guide';
 
@@ -208,13 +207,13 @@ class _ScanScreenState extends State<ScanScreen> {
     super.dispose();
   }
 
-  Future<List<ScanResult>> _scan(Uint8List bytes) async {
+  Future<ScanBatch> _scan(Uint8List bytes) async {
     final many = widget.scannerAll;
     if (many != null) return many(bytes);
     final single = widget.scanner;
-    if (single != null) return [await single(bytes)];
+    if (single != null) return ScanBatch(items: [await single(bytes)]);
     final pipeline = _pipeline ??= await ScanPipeline.load();
-    return pipeline.scanAll(bytes);
+    return pipeline.scanPhoto(bytes);
   }
 
   /// Width over height of [bytes], decoded from the header rather than the pixels.
@@ -259,6 +258,7 @@ class _ScanScreenState extends State<ScanScreen> {
         _drafts.clear();
         _index = 0;
         _error = null;
+        _notice = null;
       });
       await _run(bytes);
     } on ScanFailure catch (failure) {
@@ -274,7 +274,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _run(Uint8List bytes) async {
     try {
-      final results = await _scan(bytes);
+      final batch = await _scan(bytes);
       if (!mounted) return;
       setState(() {
         for (final draft in _drafts) {
@@ -282,9 +282,20 @@ class _ScanScreenState extends State<ScanScreen> {
         }
         _drafts
           ..clear()
-          ..addAll(results.map(_Draft.new));
+          ..addAll(batch.items.map(_Draft.new));
         _index = 0;
-        _error = null;
+        if (batch.items.isEmpty) {
+          _error = batch.refusals.isNotEmpty
+              ? batch.refusals.first
+              : (isIndonesian
+                    ? 'Pakaian tidak terdeteksi. Coba foto ulang dengan latar yang lebih polos.'
+                    : 'No garment detected. Try again with a plainer background.');
+        } else {
+          _error = null;
+        }
+        _notice = batch.items.isNotEmpty && batch.refusals.isNotEmpty
+            ? batch.refusals.join('\n')
+            : null;
       });
     } on ScanFailure catch (failure) {
       _fail(failure.message);
@@ -305,6 +316,7 @@ class _ScanScreenState extends State<ScanScreen> {
     if (!mounted) return;
     setState(() {
       _error = message;
+      _notice = null;
       for (final draft in _drafts) {
         draft.dispose();
       }
@@ -543,6 +555,10 @@ class _ScanScreenState extends State<ScanScreen> {
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       _ErrorNote(message: _error!),
+                    ],
+                    if (_notice != null) ...[
+                      const SizedBox(height: 12),
+                      _ErrorNote(message: _notice!),
                     ],
                     if (draft != null) ...[
                       const SizedBox(height: 20),
@@ -1405,12 +1421,13 @@ class _Draft {
   int formality;
   final Set<String> occasions;
 
-  /// Worth a second look: the classifier was unsure, or the detector called it an accessory.
+  /// Worth a second look: the classifier was unsure, or the category is an accessory.
   ///
-  /// Accessories are flagged whatever the score says, because the detector cannot tell a bag
-  /// from a belt and the class list holds no bag (`docs/multi-item-scan.md`).
+  /// Accessories are flagged whatever the score says, because small accessories are easy
+  /// to confuse and the user should confirm the name before saving.
   bool get flagged =>
       result.confidence < flagConfidenceThreshold ||
+      result.category == 'Accessories' ||
       result.detectedCategory == 'Accessories';
 
   void dispose() => name.dispose();

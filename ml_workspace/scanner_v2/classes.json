@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "dataset": "gayaku/scanner-v2",
+  "source": "17-class flat-lay classifier: 15 garment classes plus Bukan_Pakaian and Belum_Didukung reject classes; order matches flutter_app/assets/models/garment_classifier.tflite",
+  "labels": [
+    "Alas_Kaki",
+    "Belum_Didukung",
+    "Bukan_Pakaian",
+    "Celana_Panjang",
+    "Celana_Pendek",
+    "Gaun",
+    "Hoodie",
+    "Jaket",
+    "Jam_Tangan",
+    "Kacamata",
+    "Kaos",
+    "Kemeja",
+    "Mantel",
+    "Rok",
+    "Sweter",
+    "Tas",
+    "Topi"
+  ]
+}

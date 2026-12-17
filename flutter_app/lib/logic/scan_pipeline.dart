@@ -121,6 +121,26 @@ class ScanResult {
   List<String> get occasions => defaultOccasions(category, subcategory: label);
 }
 
+/// Everything one scan produced: accepted garments plus any refusal messages from crops
+/// the classifier rejected (`Bukan_Pakaian`, `Belum_Didukung`).
+class ScanBatch {
+  const ScanBatch({required this.items, this.refusals = const []});
+
+  final List<ScanResult> items;
+  final List<String> refusals;
+}
+
+/// Reads one classifier output index into a label and optional refusal message.
+///
+/// Reject classes have no Category: the scan drops that crop and shows the message.
+({String label, String? refusal}) decodeClassifierIndex(int index) {
+  if (index < 0 || index >= garmentCategories.length) {
+    throw ScanFailure('Model mengembalikan kelas $index di luar daftar label.');
+  }
+  final label = garmentCategories[index];
+  return (label: label, refusal: garmentRejectMessages[label]);
+}
+
 /// Runs both models over one photo.
 ///
 /// Use [load] in the app; construct directly in tests to inject interpreters
@@ -243,31 +263,42 @@ class ScanPipeline {
   ///
   /// Each item costs its own crop, matte and classification pass, which is why the list is
   /// capped by [maxScanItems] rather than left open-ended.
-  Future<List<ScanResult>> scanAll(Uint8List photoBytes) async {
+  Future<List<ScanResult>> scanAll(Uint8List photoBytes) async =>
+      (await scanPhoto(photoBytes)).items;
+
+  /// Runs the detector, then the per-garment steps, and returns accepted garments plus
+  /// refusal messages from crops the classifier rejected (`Bukan_Pakaian`,
+  /// `Belum_Didukung`). One refused crop is dropped without losing the other garments.
+  Future<ScanBatch> scanPhoto(Uint8List photoBytes) async {
     final photo = await _decode(photoBytes, maxEdge: maxDecodeEdge);
     final boxes = await _detect(photoBytes);
-    final results = <ScanResult>[];
+    final items = <ScanResult>[];
+    final refusals = <String>[];
     for (final detected in selectScanBoxes(boxes)) {
-      final item = await _itemFor(photo, detected.box, detected.category);
-      // One unreadable crop drops that garment, not the scan (`docs/multi-item-scan.md`).
-      if (item != null) results.add(item);
+      final outcome = await _itemFor(photo, detected.box, detected.category);
+      // One unreadable or refused crop drops that garment, not the scan
+      // (`docs/multi-item-scan.md`).
+      if (outcome.item != null) items.add(outcome.item!);
+      if (outcome.refusal != null && !refusals.contains(outcome.refusal)) {
+        refusals.add(outcome.refusal!);
+      }
     }
-    return results;
+    return ScanBatch(items: items, refusals: refusals);
   }
 
   /// Runs the whole pipeline over [photoBytes] (JPEG or PNG) and returns the largest garment.
   ///
-  /// With a detector this is [scanAll] without the list; without one it is the single-item
+  /// With a detector this is [scanPhoto] without the list; without one it is the single-item
   /// path that shipped before detection.
   Future<ScanResult> scan(Uint8List photoBytes) async {
     if (detector != null) {
-      final items = await scanAll(photoBytes);
-      if (items.isEmpty) {
-        throw const ScanFailure(
-          'Pakaian tidak terdeteksi. Coba foto ulang dengan latar yang lebih polos.',
+      final batch = await scanPhoto(photoBytes);
+      if (batch.items.isEmpty) {
+        throw ScanFailure(
+          batch.refusals.isNotEmpty ? batch.refusals.first : 'Pakaian tidak terdeteksi. Coba foto ulang dengan latar yang lebih polos.',
         );
       }
-      return items.first;
+      return batch.items.first;
     }
 
     final photo = await _decode(photoBytes, maxEdge: maxDecodeEdge);
@@ -278,23 +309,27 @@ class ScanPipeline {
         'Pakaian tidak terdeteksi. Coba foto ulang dengan latar yang lebih polos.',
       );
     }
-    final item = await _itemFor(
+    final outcome = await _itemFor(
       photo,
       Rect.fromLTRB(box.left, box.top, box.right, box.bottom),
       null,
       mask: mask,
     );
-    if (item == null) {
+    if (outcome.refusal != null) throw ScanFailure(outcome.refusal!);
+    if (outcome.item == null) {
       throw const ScanFailure(
         'Warna pakaian tidak terbaca. Coba foto dengan pencahayaan lebih terang.',
       );
     }
-    return item;
+    return outcome.item!;
   }
 
-  /// One box through crop, matte, colour and classifier. Null when the crop yields nothing
-  /// usable, so a bad box cannot take the rest of the scan down with it.
-  Future<ScanResult?> _itemFor(
+  /// One box through crop, matte, colour and classifier.
+  ///
+  /// Returns a refusal message when the classifier rejects the crop; null fields
+  /// otherwise mean the crop yielded nothing usable, so a bad box cannot take the rest
+  /// of the scan down with it.
+  Future<({ScanResult? item, String? refusal})> _itemFor(
     ({Uint8List rgba, int width, int height}) photo,
     Rect box,
     String? detectedCategory, {
@@ -328,38 +363,39 @@ class ScanPipeline {
         mattingInputSize,
       ),
     );
-    if (dominant == null) return null;
+    if (dominant == null) return (item: null, refusal: null);
 
     final prediction = await _classifyCutout(cutoutPng);
-    if (prediction.index >= garmentCategories.length) {
-      throw ScanFailure(
-        'Model mengembalikan kelas ${prediction.index} di luar daftar label.',
-      );
+    final decoded = decodeClassifierIndex(prediction.index);
+    if (decoded.refusal != null) {
+      return (item: null, refusal: decoded.refusal);
     }
-    final label = garmentCategories[prediction.index];
+    final label = decoded.label;
     final fromClassifier = garmentLabelCategory[label];
     if (fromClassifier == null) {
       throw ScanFailure(
         'Label "$label" belum dipetakan ke Category. Perbarui '
-        'ml_workspace/labels.json lalu jalankan ulang generatornya.',
+        'ml_workspace/scanner_v2/labels.json lalu jalankan ulang generatornya.',
       );
     }
-    // The detector saw the whole photo and boxed one garment; the classifier saw only this
-    // crop. When they disagree the detector wins the Category, because a wrong Category moves
-    // the item to the wrong wardrobe tab and changes the outfit rules, while the classifier's
-    // contribution is the name (`docs/multi-item-scan.md`).
-    final category = detectedCategory ?? fromClassifier;
+    // The classifier saw the cutout and is the finer model; its Category is the
+    // contract winner when the detector's coarse Category disagrees
+    // (`docs/multi-item-scan.md`). The detector Category stays on the result for audit.
+    final category = fromClassifier;
 
-    return ScanResult(
-      cutoutPng: cutoutPng,
-      dominantColor: dominant.color,
-      colorName: dominant.name,
-      label: label,
-      category: category,
-      suggestedName: garmentLabelName[label] ?? label,
-      confidence: prediction.confidence,
-      box: box,
-      detectedCategory: detectedCategory,
+    return (
+      item: ScanResult(
+        cutoutPng: cutoutPng,
+        dominantColor: dominant.color,
+        colorName: dominant.name,
+        label: label,
+        category: category,
+        suggestedName: garmentLabelName[label] ?? label,
+        confidence: prediction.confidence,
+        box: box,
+        detectedCategory: detectedCategory,
+      ),
+      refusal: null,
     );
   }
 

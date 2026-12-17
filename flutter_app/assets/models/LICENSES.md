@@ -24,28 +24,30 @@ the same conversion: https://github.com/PINTO0309/PINTO_model_zoo (061_U-2-Net).
 
 ## `garment_classifier.tflite` — garment classifier
 
-Names the garment inside a box the detector found. **Shipped today is the 12-class
-worn-garment model** (`docs/adr/0012`): it was trained on Fashionpedia item crops, the same
-photographs the detector saw, so both stages agree about what a scan looks like. The 18-class
-merged model (`docs/adr/0008`) it replaced is still in `ml_workspace/yolo/artifacts/` as the
-previous generation.
+Names the garment inside a crop (or the whole photo on the single-item path). **Shipped today is
+the 17-class flat-lay model**: 15 garment classes plus two refusal classes, `Bukan_Pakaian` and
+`Belum_Didukung`. The 15 garment classes include the accessories `Tas`, `Jam_Tangan`, `Kacamata`,
+and `Topi`. It replaces the 12-class Fashionpedia crop classifier; the old measurement report
+remains at `ml_workspace/yolo/artifacts/crops/report.md`.
 
 | | |
 |---|---|
-| Model | Ultralytics YOLOv8n-cls fine-tuned to 12 classes at 224×224 |
+| Model | Ultralytics YOLOv8n-cls fine-tuned to 17 classes at 224×224 (15 garment classes + 2 refusal classes) |
 | Licence | **AGPL-3.0** — Ultralytics weights trained by us (`docs/adr/0006`); coursework artifact, not for redistribution |
-| Training data | `detection-datasets/fashionpedia` item boxes cut by `ml_workspace/scripts/fashionpedia_crops.py`: 22,719 crops, capped at 2,000 per class, split per photograph 18,157 / 2,286 / 2,276 (`docs/adr/0012`) |
-| Measured on `test` | top-1 **0.6784**, top-5 0.9631, macro-F1 0.6675 over 2,276 crops |
-| Class list | `ml_workspace/yolo/artifacts/crops/classes.json` — Celana_Panjang, Celana_Pendek, Gaun, Jaket, Kaos, Kemeja, Mantel, Rok, Rompi, Sepatu, Sweter, Topi; the order `flutter_app/lib/logic/garment_labels.dart` mirrors |
-| sha256 | `dbc61f21563f90e32b0a896a79a711ac6ee461e235a0cd27fe6135170c9fb81e` |
-| Size | 5,846,659 bytes (5.8 MB) |
-| Input | `[1, 3, 224, 224]` float32, **NCHW** RGB in `[0, 1]`, normalisation baked into the graph; `rgbaToInputFloats` reads the layout off the tensor, so an NHWC export works as well |
-| Output | `[1, 12]` float32 softmax |
+| Training data | Real flat-lay dataset from `ml_workspace/scanner_v2/labels.json`: 15 garment classes plus `Bukan_Pakaian` and `Belum_Didukung` negatives. Measured split: 1,526 test photographs (`ml_workspace/scanner_v2/classifier17_report.md`) |
+| Measured on `test` | top-1 **0.8984**, top-5 0.9948, macro-F1 0.8879 over 1,526 photographs |
+| Class list | `ml_workspace/scanner_v2/classes.json` — Alas_Kaki, Belum_Didukung, Bukan_Pakaian, Celana_Panjang, Celana_Pendek, Gaun, Hoodie, Jaket, Jam_Tangan, Kacamata, Kaos, Kemeja, Mantel, Rok, Sweter, Tas, Topi; the order `flutter_app/lib/logic/garment_labels.dart` mirrors |
+| sha256 | `e978258897fe67fe54715c9fb5156ab07dd5603fe6e3d84af3922975f6cfb8fe` |
+| Size | 5,857,852 bytes (5.9 MB) |
+| Input | `[1, 224, 224, 3]` float32, **NHWC** RGB in `[0, 1]`, normalisation baked into the graph; `rgbaToInputFloats` reads the layout off the tensor, so either NHWC or NCHW export works |
+| Output | `[1, 17]` float32 softmax |
 
-Class names are Indonesian because the UI shows them; `garmentLabelCategory` maps each one onto
-one of the five Categories. Swapping this asset and regenerating `garment_labels.dart` must
-happen in the same commit — `gen_dart_labels.py` refuses a class list whose length does not
-match the shipped asset's output width.
+Class names are Indonesian because the UI shows them; `garmentLabelCategory` maps each garment
+class onto one of the five Categories. The two refusal classes have no Category: their messages
+live in `garmentRejectMessages`, and the scan pipeline drops that crop and shows the message to
+the user. Swapping this asset and regenerating `garment_labels.dart` must happen in the same
+commit — `gen_dart_labels.py` refuses a class list whose length does not match the shipped
+asset's output width.
 
 ## `garment_detector.tflite` — garment detector
 

@@ -79,10 +79,10 @@ ScanResult garment({
   detectedCategory: detectedCategory,
 );
 
-/// Same as [openScanner] but injects the list-returning scanner the carousel needs.
+/// Same as [openScanner] but injects the batch scanner the carousel needs.
 Future<void> openScannerAll(
   WidgetTester tester, {
-  required Future<List<ScanResult>> Function(Uint8List) scanner,
+  required Future<ScanBatch> Function(Uint8List) scanner,
   required Directory documents,
 }) async {
   await tester.pumpWidget(
@@ -224,15 +224,17 @@ void main() {
   ) async {
     await openScannerAll(
       tester,
-      scanner: (_) async => [
-        garment(label: 'Shirts', category: 'Tops', name: 'Kemeja'),
-        garment(
-          label: 'Jeans',
-          category: 'Bottoms',
-          name: 'Jeans',
-          confidence: 0.5,
-        ),
-      ],
+      scanner: (_) async => ScanBatch(
+        items: [
+          garment(label: 'Shirts', category: 'Tops', name: 'Kemeja'),
+          garment(
+            label: 'Jeans',
+            category: 'Bottoms',
+            name: 'Jeans',
+            confidence: 0.5,
+          ),
+        ],
+      ),
       documents: temp,
     );
 
@@ -272,15 +274,17 @@ void main() {
   ) async {
     await openScannerAll(
       tester,
-      scanner: (_) async => [
-        garment(
-          label: 'Topi',
-          category: 'Accessories',
-          name: 'Topi',
-          confidence: 0.95,
-          detectedCategory: 'Accessories',
-        ),
-      ],
+      scanner: (_) async => ScanBatch(
+        items: [
+          garment(
+            label: 'Topi',
+            category: 'Accessories',
+            name: 'Topi',
+            confidence: 0.95,
+            detectedCategory: 'Accessories',
+          ),
+        ],
+      ),
       documents: temp,
     );
 
@@ -291,13 +295,34 @@ void main() {
     expect(find.text('Simpan ke Lemari'), findsOneWidget);
   });
 
+  testWidgets('a refused crop is dropped and its message is shown', (
+    tester,
+  ) async {
+    await openScannerAll(
+      tester,
+      scanner: (_) async => const ScanBatch(
+        items: [],
+        refusals: ['Ini sepertinya bukan pakaian.'],
+      ),
+      documents: temp,
+    );
+
+    await tester.tap(find.byTooltip('Pilih dari galeri'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ini sepertinya bukan pakaian.'), findsOneWidget);
+    expect(find.text('Simpan ke Lemari'), findsNothing);
+  });
+
   testWidgets('deleting an item removes it from the carousel', (tester) async {
     await openScannerAll(
       tester,
-      scanner: (_) async => [
-        garment(label: 'Shirts', category: 'Tops', name: 'Kemeja'),
-        garment(label: 'Jeans', category: 'Bottoms', name: 'Jeans'),
-      ],
+      scanner: (_) async => ScanBatch(
+        items: [
+          garment(label: 'Shirts', category: 'Tops', name: 'Kemeja'),
+          garment(label: 'Jeans', category: 'Bottoms', name: 'Jeans'),
+        ],
+      ),
       documents: temp,
     );
 

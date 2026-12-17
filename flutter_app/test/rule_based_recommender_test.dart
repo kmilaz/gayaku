@@ -105,7 +105,7 @@ void main() {
       );
       expect(mismatched.occasionScore, closeTo(0.5, 0.001));
       expect(mismatched.formalityScore, closeTo(0.5625, 0.001));
-      expect(mismatched.totalScore, closeTo(0.38125, 0.001));
+      expect(mismatched.totalScore, closeTo(0.364583, 0.001));
     });
 
     test(

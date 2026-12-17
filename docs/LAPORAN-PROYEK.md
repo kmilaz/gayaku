@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan apa yang sudah dikerjakan pada proyek GAYAKU, baik bagian aplikasi mobile maupun bagian Machine Learning (ML) dan Computer Vision. Bahasa yang dipakai dibuat sederhana supaya mudah dipahami dan mudah dipresentasikan.
 
-Dokumen ini disusun dari kode yang ada di branch `develop` pada Desember 2026 (commit `6d813e3`). Jika kode berubah setelah tanggal itu, angka di dokumen ini perlu dicek ulang.
+Dokumen ini disusun dari kode yang ada di branch `develop` pada Desember 2026, setelah penggantian classifier ke model 17 kelas (commit `3307b26`). Jika kode berubah setelah tanggal itu, angka di dokumen ini perlu dicek ulang.
 
 Ada dua cara memakai dokumen ini:
 
@@ -51,12 +51,12 @@ Beranda (Home)
 
 - Aplikasi Flutter dengan tema terang dan tema gelap, bahasa Indonesia dan Inggris.
 - Onboarding, animasi pembuka, login, daftar akun, lupa kata sandi, ganti kata sandi, dan profil pengguna.
-- Smart Scanner yang berjalan di perangkat: deteksi pakaian, pemisahan latar, klasifikasi jenis pakaian, dan pembacaan warna dominan.
+- Smart Scanner yang berjalan di perangkat: deteksi pakaian, pemisahan latar, klasifikasi 17 kelas (15 jenis pakaian dan 2 kelas penolakan), dan pembacaan warna dominan. Model 17 kelas mencapai top-1 89,84% dan top-5 99,48% pada 1.526 foto uji.
 - Digital Wardrobe dengan pencarian, filter, detail item, edit, hapus, pilih banyak item, dan penyimpanan item.
 - Pembuat kombinasi dengan skor kecocokan dan batas minimum, favorit, serta jadwal outfit mingguan.
 - AI Stylist berupa chat. Fitur ini memakai Gemini jika kunci API tersedia, dan memakai aturan lokal jika tidak tersedia.
 - Sinkronisasi data lewat Supabase dan cache lokal SQLite.
-- 182 test otomatis lulus, `flutter analyze` tanpa masalah, dan `dart format` bersih.
+- 186 test otomatis lulus, `flutter analyze` tanpa masalah, dan `dart format` bersih.
 
 ### Status fitur terhadap proposal
 
@@ -65,7 +65,7 @@ Proposal awal menyebut beberapa fitur yang belum semuanya masuk ke kode. Status 
 | Fitur di proposal | Status di kode sekarang | Bukti atau catatan |
 | --- | --- | --- |
 | Account & Profile | Sudah berjalan | `lib/screens/login_screen.dart`, `register_screen.dart`, `profile_screen.dart`, `update_password_screen.dart` |
-| Smart Scanner | Sudah berjalan di perangkat | `lib/logic/scan_pipeline.dart`, `lib/screens/scan_screen.dart`, tiga model `.tflite` di `flutter_app/assets/models/` |
+| Smart Scanner | Sudah berjalan di perangkat dengan classifier 17 kelas (15 jenis pakaian + 2 kelas penolak) | `lib/logic/scan_pipeline.dart`, `lib/screens/scan_screen.dart`, tiga model `.tflite` di `flutter_app/assets/models/` |
 | Digital Wardrobe | Sudah berjalan | `lib/screens/wardrobe_screen.dart`, `wardrobe_item_detail_screen.dart`, `lib/state/wardrobe_store.dart` |
 | OOTD Recommendation / Mix & Match | Sudah berjalan sebagai aturan dan pembuat kombinasi | `lib/logic/outfit_matcher.dart`, `rule_based_recommender.dart`, `lib/screens/outfit_builder_screen.dart` |
 | Collection & Planner | Sudah berjalan untuk favorit dan planner mingguan | `lib/screens/favorites_screen.dart`, `weekly_planner.dart` |
@@ -142,7 +142,8 @@ Alur di layar:
 Aturan penting pada layar review:
 
 - Jika keyakinan model di bawah 60%, item diberi tanda peringatan.
-- Item yang dideteksi sebagai `Accessories` selalu diberi tanda, walaupun keyakinannya tinggi, karena detektor belum bisa membedakan tas, ikat pinggang, dan aksesori lain dengan baik.
+- Item yang berkategori `Accessories` selalu diberi tanda, walaupun keyakinannya tinggi, karena aksesori kecil mudah tertukar dan pengguna perlu mengonfirmasi namanya.
+- Jika classifier memilih kelas penolak `Bukan_Pakaian`, crop dibuang dan pesan "Ini sepertinya bukan pakaian." ditampilkan. Jika classifier memilih `Belum_Didukung`, crop dibuang dan pesan "Jenis pakaian ini belum didukung." ditampilkan. Item lain pada foto yang sama tetap diproses.
 - Pengguna tetap boleh menyimpan item yang diberi tanda. Nama dan kategori masih bisa diubah nanti di Wardrobe.
 - Pengguna bisa mengubah kategori, warna, nama, formalitas, dan acara sebelum menyimpan.
 
@@ -249,7 +250,7 @@ Proyek ini sengaja tidak memakai paket routing atau paket state management tamba
 | `assets/google_fonts/` | Font yang dibundel ke aplikasi |
 | `assets/closet.mp4` | Video animasi intro |
 
-Pada Desember 2026, folder `lib/` berisi 48 file Dart dengan sekitar 19.866 baris. Folder `test/` berisi 27 file dengan 182 test.
+Pada Desember 2026, folder `lib/` berisi 48 file Dart dengan sekitar 19.900 baris. Folder `test/` berisi 27 file dengan 186 test.
 
 ### 3.3 Pola data dan backend
 
@@ -329,7 +330,7 @@ Hasil yang diukur saat dokumen ini ditulis:
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `flutter test` | Lulus, 182 test |
+| `flutter test` | Lulus, 186 test |
 | `flutter analyze lib test` | Tidak ada masalah |
 | `dart format --output=none --set-exit-if-changed lib test` | Bersih, 0 file berubah |
 | `flutter --version` | Flutter 3.47.2, Dart 3.13.2 |
@@ -355,13 +356,13 @@ Satu catatan penting: saat pengguna menekan Simpan, gambar Cutout yang sudah tra
 
 ### 4.2 Tiga model yang dikirim di aplikasi
 
-Saat ini ada tiga file model di `flutter_app/assets/models/`. Total ukurannya sekitar 23,19 MB.
+Saat ini ada tiga file model di `flutter_app/assets/models/`. Total ukurannya sekitar 23,20 MB.
 
 | Model | Fungsi | Arsitektur dan input | Ukuran | Lisensi |
 | --- | --- | --- | --- | --- |
 | `garment_detector.tflite` | Menemukan kotak pakaian dan memberi kategori kasar | YOLOv8n detection, input `[1, 3, 640, 640]` float32 NCHW, output `[1, 9, 8400]` | 12.767.821 byte (12,8 MB) | AGPL-3.0, hasil latihan sendiri |
 | `u2netp_320.tflite` | Memisahkan pakaian dari latar | U²-Net small, input `[1, 320, 320, 3]` NHWC, 7 output mask; output ke-0 dipakai | 4.575.464 byte (4,6 MB) | Apache-2.0, model pra-latih |
-| `garment_classifier.tflite` | Memberi nama jenis pakaian | YOLOv8n-cls, 12 kelas, input `[1, 3, 224, 224]` float32 NCHW, output `[1, 12]` softmax | 5.846.659 byte (5,8 MB) | AGPL-3.0, hasil latihan sendiri |
+| `garment_classifier.tflite` | Memberi nama jenis pakaian atau menolak crop | YOLOv8n-cls, 17 kelas (15 jenis pakaian + 2 kelas penolak), input `[1, 224, 224, 3]` float32 NHWC, output `[1, 17]` softmax | 5.857.852 byte (5,9 MB) | AGPL-3.0, hasil latihan sendiri |
 
 Catatan tensor:
 
@@ -386,7 +387,8 @@ Urutkan dari kotak terbesar, ambil maksimal 6
 Untuk setiap kotak:
   crop -> hapus latar dengan U-2-Net -> Cutout
        -> baca warna dominan dengan K-Means
-       -> klasifikasi Cutout dengan classifier 12 kelas
+       -> klasifikasi Cutout dengan classifier 17 kelas
+       -> jika label penolak: crop dibuang dan pesannya ditampilkan
         |
         v
 Layar review: pengguna mengoreksi nama, kategori, warna, formalitas, acara
@@ -404,7 +406,8 @@ Detail perilaku pipeline di `lib/logic/scan_pipeline.dart`:
 - Maksimal 6 pakaian ditampilkan per scan. Kotak terbesar ditampilkan lebih dulu.
 - Jika satu kotak gagal diproses, hanya item itu yang dibuang. Item lain tetap diproses.
 - Jika matte hampir kosong (kurang dari 1% area terdeteksi), seluruh crop dipakai sebagai Cutout. Ini menghindari membuang pakaian yang sebenarnya terdeteksi.
-- Kategori item diambil dari detektor jika tersedia. Nama item diambil dari classifier. Jika detektor tidak tersedia, kategori diturunkan dari peta label classifier.
+- Kategori dan nama item diambil dari classifier, karena classifier adalah model yang lebih rinci. Detektor tetap menyediakan kotak dan kategori kasarnya untuk audit. Jika classifier dan detektor berbeda pendapat, kategori classifier yang dipakai.
+- Jika classifier memilih `Bukan_Pakaian` atau `Belum_Didukung`, crop dibuang dan pesannya ditampilkan. Ini disebut kelas penolak. Jika semua crop ditolak atau tidak ada pakaian, layar menampilkan pesan penolakan atau pesan "Pakaian tidak terdeteksi".
 - Jika aset detektor tidak ada di build, pipeline memakai jalur lama: hapus latar seluruh foto, cari kotak dari mask, lalu klasifikasi satu pakaian. Jalur ini menjaga aplikasi tetap bisa dipakai.
 
 Beberapa istilah di pipeline:
@@ -423,26 +426,28 @@ Pembacaan warna:
 
 ### 4.4 Riwayat data dan model
 
-Proyek ini melewati tiga generasi model. Perbedaan ini penting supaya angka tidak dibandingkan secara salah.
+Proyek ini melewati beberapa generasi model. Perbedaan ini penting supaya angka tidak dibandingkan secara salah.
 
 | Generasi | Data latih | Kelas | Model | Hasil terukur | Status di aplikasi |
 | --- | --- | --- | --- | --- | --- |
-| Bootstrap 10 kelas | `alexeygrigorev/clothing-dataset-small` (CC0), 3.068 train / 341 val / 372 test | 10 | MobileNetV3-small, transfer learning, 8 epoch, CPU | Validasi 90,91%, test 91,94% | Sudah diganti oleh generasi 12 kelas |
+| Bootstrap 10 kelas | `alexeygrigorev/clothing-dataset-small` (CC0), 3.068 train / 341 val / 372 test | 10 | MobileNetV3-small, transfer learning, 8 epoch, CPU | Validasi 90,91%, test 91,94% | Sudah diganti |
 | Gabungan 18 kelas | CC0 + `Clothes_Dataset` setelah deduplikasi: 9.728 foto unik, split 7.779 / 957 / 992 | 18 | YOLOv8n-cls, maksimal 30 epoch (berhenti di epoch 27), CPU, 2,3 jam | Test top-1 81,55%, top-5 98,08%, macro-F1 0,7968 | Sudah dilatih, tidak dikirim |
 | Detektor 5 kategori | Fashionpedia, 4.030 train / 1.158 val / 2.000 test foto | 5 kategori | YOLOv8n detection, 40 epoch, GPU T4 | mAP50 0,7081, mAP50-95 0,5417 | Dikirim |
-| Classifier 12 kelas | Crop kotak Fashionpedia, 22.719 crop, split 18.157 / 2.286 / 2.276 | 12 | YOLOv8n-cls, 30 epoch | Test top-1 67,84%, top-5 96,31%, macro-F1 0,6675 | Dikirim |
+| Classifier 12 kelas | Crop kotak Fashionpedia, 22.719 crop, split 18.157 / 2.286 / 2.276 | 12 | YOLOv8n-cls, 30 epoch | Test top-1 67,84%, top-5 96,31%, macro-F1 0,6675 | Generasi sebelumnya, sudah diganti |
+| **Classifier 17 kelas (sekarang)** | Dataset flat-lay `ml_workspace/scanner_v2/`: 15 jenis pakaian + 2 kelas penolak, split uji 1.526 foto | 17 | YOLOv8n-cls, 12 epoch, fine-tune dari checkpoint 15 kelas | Test top-1 **89,84%**, top-5 **99,48%**, macro-F1 **0,8879** | **Dikirim** |
 
-Ada juga rencana memakai katalog Kaggle `Fashion Product Images` dengan 80 kelas. Rencana ini tidak pernah menjadi model final. Keputusan model final ada di `docs/adr/0011-ship-the-merged-classifier-behind-a-detector.md` dan diperbarui oleh `docs/adr/0012-photograph-garments-on-a-person.md`.
+Ada juga rencana memakai katalog Kaggle `Fashion Product Images` dengan 80 kelas. Rencana ini tidak pernah menjadi model final. Keputusan model final ada di `docs/adr/0011-ship-the-merged-classifier-behind-a-detector.md`, diperbarui oleh `docs/adr/0012-photograph-garments-on-a-person.md`, lalu diganti oleh `docs/adr/0013-ship-17-class-flat-lay-classifier.md` untuk model 17 kelas.
 
-**Mengapa angka classifier turun dari 91,94% ke 67,84%?**
+**Mengapa angka akurasi berubah-ubah?**
 
-Angka itu tidak bisa dibandingkan langsung karena tiga hal berbeda:
+Angka 91,94%, 81,55%, 67,84%, dan 89,84% tidak bisa dibandingkan langsung karena data, jumlah kelas, dan tugasnya berbeda:
 
-1. Jumlah kelas berbeda: 10 kelas, 18 kelas, lalu 12 kelas.
-2. Data uji berbeda: foto produk berlatar putih, foto gabungan dari dua sumber, lalu crop pakaian yang dipakai orang.
-3. Tugasnya lebih sulit: classifier 12 kelas harus membedakan potongan pakaian yang mirip dari crop Fashionpedia, misalnya `Kaos` melawan `Kemeja` melawan `Jaket`.
+1. Model 10 kelas diuji pada foto produk berlatar putih dengan 10 kelas.
+2. Model 18 kelas diuji pada foto gabungan dua sumber dengan 18 kelas.
+3. Model 12 kelas diuji pada crop Fashionpedia pakaian yang dipakai orang dengan 12 kelas.
+4. Model 17 kelas diuji pada 1.526 foto flat-lay dengan 17 kelas, termasuk 251 foto negatif (`Bukan_Pakaian` 138 dan `Belum_Didukung` 113).
 
-Top-5 96,31% menunjukkan jawaban yang benar hampir selalu ada di lima tebakan teratas. Top-1 67,84% berarti tebakan pertama benar pada sekitar dua dari tiga crop. Angka ini bukan angka sempurna dan memang menjadi keterbatasan yang diakui.
+Top-5 99,48% pada model 17 kelas berarti label yang benar hampir selalu ada di lima kandidat teratas. Top-1 89,84% berarti tebakan pertama benar pada sekitar sembilan dari sepuluh foto uji. Model ini lebih cocok dengan data flat-lay, tetapi tetap perlu koreksi pengguna dan belum boleh disebut akurasi 100%.
 
 ### 4.5 Cara evaluasi dan arti metrik
 
@@ -470,45 +475,45 @@ Hasil detektor pada test Fashionpedia:
 
 Kategori `Accessories` jauh lebih lemah karena satu kategori itu menggabungkan banyak jenis benda, seperti tas, ikat pinggang, dasi, kacamata, jam, dan syal. Detektor harus memilih satu label yang sama untuk benda-benda yang bentuknya sangat berbeda.
 
-Hasil classifier 12 kelas pada test (2.276 crop):
+Hasil classifier 17 kelas pada test (1.526 foto, sumber: `ml_workspace/scanner_v2/classifier17_report.md`):
 
 | Kelas | Precision | Recall | F1 |
 | --- | --- | --- | --- |
-| Celana_Panjang | 0,7919 | 0,7800 | 0,7859 |
-| Celana_Pendek | 0,7914 | 0,7400 | 0,7649 |
-| Gaun | 0,6495 | 0,6950 | 0,6715 |
-| Jaket | 0,5092 | 0,5550 | 0,5311 |
-| Kaos | 0,4912 | 0,5600 | 0,5234 |
-| Kemeja | 0,6108 | 0,5100 | 0,5559 |
-| Mantel | 0,5812 | 0,6800 | 0,6267 |
-| Rok | 0,7027 | 0,6500 | 0,6753 |
-| Rompi | 0,7368 | 0,3684 | 0,4912 |
-| Sepatu | 0,8738 | 0,9350 | 0,9034 |
-| Sweter | 0,5916 | 0,5650 | 0,5780 |
-| Topi | 0,8966 | 0,9100 | 0,9032 |
+| Alas_Kaki | 0,9924 | 0,9776 | 0,9850 |
+| Belum_Didukung | 0,9730 | 0,9558 | 0,9643 |
+| Bukan_Pakaian | 0,9638 | 0,9638 | 0,9638 |
+| Celana_Panjang | 0,9565 | 0,9706 | 0,9635 |
+| Celana_Pendek | 0,9167 | 0,9016 | 0,9091 |
+| Gaun | 0,7778 | 0,8305 | 0,8033 |
+| Hoodie | 0,8367 | 0,8200 | 0,8283 |
+| Jaket | 0,8528 | 0,8419 | 0,8473 |
+| Jam_Tangan | 0,9419 | 1,0000 | 0,9701 |
+| Kacamata | 1,0000 | 1,0000 | 1,0000 |
+| Kaos | 0,8955 | 0,8333 | 0,8633 |
+| Kemeja | 0,7606 | 0,8308 | 0,7941 |
+| Mantel | 0,6481 | 0,7143 | 0,6796 |
+| Rok | 0,8824 | 0,7627 | 0,8182 |
+| Sweter | 0,7414 | 0,8600 | 0,7963 |
+| Tas | 0,9667 | 0,9508 | 0,9587 |
+| Topi | 0,9744 | 0,9268 | 0,9500 |
 
-Kelas yang paling kuat adalah `Sepatu` dan `Topi`. Kelas yang paling sulit adalah `Rompi`, `Kaos`, `Jaket`, dan `Kemeja`. `Rompi` hanya punya 76 crop test karena total kotaknya memang sedikit.
-
-Contoh kesalahan yang terlihat di confusion matrix:
-
-- `Kemeja` yang salah tebak paling sering menjadi `Jaket` (50 dari 200 crop).
-- `Kaos` sering tertukar dengan `Sweter` dan `Gaun`.
-- `Sweter` sering tertukar dengan `Kaos`.
-- `Topi` kadang tertukar dengan `Sepatu` (8 dari 200 crop).
+Kelas yang paling kuat adalah `Kacamata` (F1 1,00), `Alas_Kaki` (F1 0,985), `Jam_Tangan` (F1 0,970), dan `Tas` (F1 0,959). Kedua kelas penolak juga kuat: `Bukan_Pakaian` dan `Belum_Didukung` masing-masing F1 0,964. Kelas yang paling sulit adalah `Mantel` (F1 0,680), `Kemeja` (0,794), `Sweter` (0,796), dan `Gaun` (0,803).
 
 ### 4.6 Cara data disiapkan
 
 Data tidak langsung dilatih. Ada beberapa langkah supaya hasil evaluasi tidak menipu diri sendiri.
 
-**1. Label mapping.** File `ml_workspace/labels.json` menjadi sumber istilah. Setiap label model dipetakan ke satu dari lima kategori:
+**1. Label mapping.** File `ml_workspace/scanner_v2/labels.json` menjadi sumber istilah untuk model 17 kelas. Setiap kelas pakaian dipetakan ke satu dari lima kategori:
 
 - `Tops`: atasan seperti Kaos, Kemeja, Gaun.
 - `Bottoms`: bawahan seperti Celana_Panjang, Celana_Pendek, Rok.
-- `Outerwear`: luaran seperti Jaket, Mantel, Sweter, Rompi.
-- `Shoes`: alas kaki.
-- `Accessories`: aksesori seperti Topi.
+- `Outerwear`: luaran seperti Jaket, Hoodie, Mantel, Sweter.
+- `Shoes`: alas kaki, kelasnya `Alas_Kaki`.
+- `Accessories`: aksesori seperti Tas, Jam_Tangan, Kacamata, Topi.
 
-`ml_workspace/scripts/gen_dart_labels.py` membuat file `flutter_app/lib/logic/garment_labels.dart` dari daftar kelas model. Generator akan gagal jika ada kelas tanpa pemetaan atau jika jumlah kelas model tidak sama dengan daftar label.
+Dua kelas penolak, `Bukan_Pakaian` dan `Belum_Didukung`, tidak punya kategori. Pesannya disimpan di `garmentRejectMessages`.
+
+`ml_workspace/scripts/gen_dart_labels.py` membuat file `flutter_app/lib/logic/garment_labels.dart` dari daftar kelas model. Generator membaca dua bentuk berkas label, yaitu bentuk katalog dan bentuk scanner_v2 dengan `classes`/`rejects`. Generator akan gagal jika ada kelas tanpa pemetaan, jika kelas pakaian tidak punya kategori, atau jika jumlah kelas model tidak sama dengan daftar label.
 
 **2. Deduplikasi data gabungan 18 kelas.** Dua sumber data ternyata menyimpan foto yang sama dengan ukuran berbeda. Dari 11.281 file yang dipindai:
 
@@ -520,16 +525,24 @@ Data tidak langsung dilatih. Ada beberapa langkah supaya hasil evaluasi tidak me
 
 Script juga memastikan satu foto tidak masuk ke dua split berbeda. Kebocoran data seperti itu bisa membuat akurasi test terlihat lebih tinggi daripada kenyataan.
 
-**3. Fashionpedia untuk detektor dan classifier 12 kelas.**
+**3. Fashionpedia untuk detektor dan classifier 12 kelas generasi sebelumnya.**
 
 - Fashionpedia punya anotasi kotak pakaian pada 46.781 foto.
 - Anotasi bagian pakaian seperti lengan, kerah, atau saku dibuang karena bukan pakaian utuh.
 - Untuk detektor, data dibagi menjadi 4.030 foto train, 1.158 val, dan 2.000 test. Dari data train diambil 10.000 kotak item; 163.007 kotak bagian pakaian dibuang.
-- Untuk classifier, setiap kotak item dipotong menjadi crop dengan margin 5%. Setiap kelas dibatasi maksimal 2.000 crop (1.600 train / 200 val / 200 test) supaya kelas tidak terlalu berat sebelah.
-- Total crop classifier: 18.157 train, 2.286 val, 2.276 test. `Rompi` hanya mencapai 719 crop karena hanya itu yang tersedia.
+- Untuk classifier 12 kelas sebelumnya, setiap kotak item dipotong menjadi crop dengan margin 5%. Setiap kelas dibatasi maksimal 2.000 crop (1.600 train / 200 val / 200 test) supaya kelas tidak terlalu berat sebelah.
+- Total crop classifier 12 kelas: 18.157 train, 2.286 val, 2.276 test. `Rompi` hanya mencapai 719 crop karena hanya itu yang tersedia.
 - Split dilakukan per foto, jadi orang atau foto yang sama tidak muncul di train dan test sekaligus.
 
-**4. Penggabungan label di classifier 12 kelas.** Karena hanya kategori Fashionpedia yang bisa diajarkan, beberapa label digabung:
+**4. Dataset flat-lay scanner_v2 untuk classifier 17 kelas.** Model yang dikirim dilatih pada data flat-lay nyata. Kontrak label dan pemetaan sumbernya ada di `ml_workspace/scanner_v2/labels.json`.
+
+- Kelas pakaian berjumlah 15: Alas_Kaki, Celana_Panjang, Celana_Pendek, Gaun, Hoodie, Jaket, Jam_Tangan, Kacamata, Kaos, Kemeja, Mantel, Rok, Sweter, Tas, Topi.
+- Ada dua kelas penolak untuk foto negatif: `Bukan_Pakaian` (misalnya kosmetik, perhiasan, perlengkapan olahraga, botol) dan `Belum_Didukung` (misalnya ikat pinggang, kaus kaki, dasi, syal, pakaian adat).
+- Tabel `Photographs per class in the tree` di laporan 17 kelas mencatat total 1.526 foto uji, termasuk 138 `Bukan_Pakaian` dan 113 `Belum_Didukung`.
+- Sumber data dan pemetaan labelnya dicatat di `labels.json`; data Flat-lay menggabungkan beberapa sumber, dengan Fashionpedia dipakai sebagai pelengkap training saja.
+- Data latih dibuat dan diukur di branch `feat/flatlay-pipeline`; laporan lengkapnya ada di `ml_workspace/scanner_v2/classifier17_report.md`.
+
+**5. Penggabungan label di classifier 12 kelas generasi sebelumnya.** Karena hanya kategori Fashionpedia yang bisa diajarkan, beberapa label digabung:
 
 - `Gaun` menggabungkan `dress` dan `jumpsuit`.
 - `Sweter` menggabungkan `sweater` dan `cardigan`.
@@ -544,8 +557,8 @@ Pelatihan dilakukan offline di `ml_workspace/`. Aplikasi hanya memakai hasil akh
 Alur umum:
 
 1. Siapkan data dengan script Python atau notebook.
-2. Latih model dengan PyTorch atau Ultralytics YOLOv8. Untuk detektor dan classifier 12 kelas, pelatihan dilakukan di GPU Kaggle atau disiapkan lewat notebook di `ml_workspace/yolo/`.
-3. Ekspor model ke ONNX lalu ke TensorFlow Lite, atau langsung lewat ekspor LiteRT Ultralytics.
+2. Latih model dengan PyTorch atau Ultralytics YOLOv8. Untuk detektor, pelatihan dilakukan di GPU Kaggle atau disiapkan lewat notebook di `ml_workspace/yolo/`. Classifier 17 kelas adalah `yolov8n-cls` yang di-fine-tune selama 12 epoch dari checkpoint 15 kelas pada CPU; laporannya ada di `ml_workspace/scanner_v2/classifier17_report.md`.
+3. Ekspor model ke ONNX lalu ke TensorFlow Lite, atau langsung lewat ekspor LiteRT Ultralytics. Model 17 kelas diekspor melalui ONNX dan `onnx2tf`.
 4. Periksa bentuk input, bentuk output, dtype, dan jumlah kelas dengan `ml_workspace/scripts/tflite_io.py`.
 5. Salin model ke `flutter_app/assets/models/`, perbarui `LICENSES.md`, lalu buat ulang `garment_labels.dart` dengan generator.
 6. Jalankan aplikasi. Saat model dimuat, `ScanPipeline.checkContracts()` memeriksa kontrak tensor. Jika tidak cocok, aplikasi menampilkan kesalahan.
@@ -554,8 +567,8 @@ Beberapa pemeriksaan yang pernah dilakukan:
 
 - Model bootstrap 10 kelas: akurasi `.tflite` dan PyTorch sama pada 179 gambar yang sama (179/179 argmax sama). Ini membuktikan konversi tidak merusak model.
 - Selisih output ONNX dan PyTorch maksimal 2,68e-7.
-- Model 12 kelas: output probabilitas berjumlah 1, penanda bahwa grafik berakhir dengan softmax.
-- Sapuan 16 foto aset aplikasi dengan model lama dan model 18 kelas dicatat di `ml_workspace/artifacts/asset_sweep.md`. Sapuan ini sengaja menunjukkan kegagalan model, misalnya tas dan jam tangan belum punya kelas sendiri.
+- Model 17 kelas: hasil `tflite_io` menunjukkan input `[1, 224, 224, 3]` NHWC, output `[1, 17]`, sha256 `e978258897fe67fe54715c9fb5156ab07dd5603fe6e3d84af3922975f6cfb8fe`, dan probe export melihat `Alas_Kaki` dengan skor 0,9998. Generator juga memastikan jumlah kelas model sama dengan daftar 17 label.
+- Sapuan 16 foto aset aplikasi dengan model lama dan model 18 kelas dicatat di `ml_workspace/artifacts/asset_sweep.md`. Sapuan ini adalah bukti lama; model 17 kelas diukur pada test set scanner_v2 dan belum diulang pada 16 foto aset yang sama.
 
 ### 4.8 Keputusan desain yang tercatat
 
@@ -574,12 +587,13 @@ Keputusan penting disimpan sebagai Architecture Decision Record (ADR) di `docs/a
 | 0009 | Detektor mencari kotak dan kategori; classifier memberi nama setiap crop |
 | 0010 | Izin `INTERNET` diperlukan untuk Supabase, bukan untuk inferensi Scanner |
 | 0011 | Classifier dikirim bersama detektor; model final bukan model katalog 80 kelas |
-| 0012 | Kontrak foto Scanner berubah menjadi foto orang yang memakai pakaian; classifier dilatih ulang pada crop Fashionpedia menjadi 12 kelas |
+| 0012 | Kontrak foto Scanner sempat berubah menjadi foto orang yang memakai pakaian; classifier dilatih ulang pada crop Fashionpedia menjadi 12 kelas. Kontrak input dan daftar kelasnya digantikan oleh ADR-0013 |
+| 0013 | Model yang dikirim adalah classifier flat-lay 17 kelas (15 jenis pakaian + 2 kelas penolak); kategori classifier menang; crop yang ditolak dibuang dan pesannya ditampilkan |
 
 Ada dua hal yang berubah dari proposal awal:
 
 1. **MediaPipe tidak dipakai.** MediaPipe ImageSegmenter belum punya integrasi Flutter yang siap. Pemisahan latar memakai U²-Net small yang berlisensi Apache-2.0.
-2. **Fashionpedia menjadi sumber utama model akhir.** Detektor membutuhkan anotasi kotak. Fashionpedia menyediakan anotasi kotak dan kategori pakaian. Karena data latihnya adalah foto pakaian yang dipakai orang, kontrak pengambilan foto mengikuti bentuk data itu.
+2. **Model detektor memakai Fashionpedia, sedangkan classifier yang dikirim memakai dataset flat-lay scanner_v2.** Detektor membutuhkan anotasi kotak dan Fashionpedia menyediakannya. Classifier 12 kelas sebelumnya juga memakai crop Fashionpedia. Setelah model 17 kelas dipilih, classifier memakai data flat-lay scanner_v2 dan kontrak foto kembali ke foto flat-lay sesuai ADR-0013.
 
 ### 4.9 Lisensi dan etika
 
@@ -588,6 +602,7 @@ Hal ini sering ditanyakan dosen, jadi harus dijawab dengan jelas:
 - Model matting U²-Net memakai lisensi Apache-2.0. Asal dan hash tercatat.
 - Bobot YOLOv8 hasil latihan sendiri memakai AGPL-3.0 karena Ultralytics menetapkan begitu. Ini diterima sebagai artefak perkuliahan yang tidak dijual dan tidak disebarluaskan. Repository belum memiliki file `LICENSE`; itu syarat sebelum distribusi.
 - Dataset CC0 tidak membutuhkan atribusi. Dataset Kaggle dengan tag MIT hanya klaim pengunggah atas label, belum tentu atas foto. Anotasi Fashionpedia berlisensi CC BY 4.0, sedangkan fotonya tetap mengikuti ketentuan situs sumbernya.
+- Model 17 kelas dilatih pada dataset flat-lay scanner_v2. Pemetaan sumber, label, dan alasan penolakannya tercatat di `ml_workspace/scanner_v2/labels.json`; foto latih tetap milik sumbernya dan tidak ikut dibagikan.
 - Karena itu, bobot model dan APK dianggap artefak tugas, bukan produk komersial.
 - Data pribadi pengguna dilindungi RLS. Foto mentah tidak dikirim ke model server. Cutout disimpan di bucket privat dengan signed URL.
 
@@ -595,15 +610,15 @@ Hal ini sering ditanyakan dosen, jadi harus dijawab dengan jelas:
 
 Batasan berikut sebaiknya disampaikan lebih dulu sebelum ditanya:
 
-1. **Akurasi classifier 12 kelas adalah 67,84% top-1.** Ini belum tinggi untuk produksi. Top-5 96,31% menunjukkan model cukup baik untuk memberi kandidat, tetapi koreksi pengguna tetap penting.
-2. **Aksesori belum bisa dinamai dengan baik.** Detektor kategori `Accessories` hanya punya AP50 0,3821. Classifier 12 kelas juga tidak punya kelas tas, jam tangan, kacamata, atau ikat pinggang. Layar review menandai semua item `Accessories` supaya pengguna memeriksa.
-3. **Tidak ada penolakan "ini bukan pakaian".** Model selalu memilih salah satu dari 12 kelas. Foto tangkapan layar atau benda lain tetap mendapat label. Pengguna harus mengandalkan tombol Edit.
-4. **Foto datar dan foto orang memberi hasil berbeda.** Model detektor dilatih pada foto Fashionpedia yang menampilkan orang memakai pakaian. Foto pakaian yang diletakkan di latar polos bisa menghasilkan kotak sedikit atau tidak ada. ADR-0012 menetapkan kontrak baru: foto orang memakai pakaian.
-5. **Matting pada pakaian yang dipakai bisa ikut mengambil tangan, rambut, atau latar.** Warna dominan menjadi kurang akurat. Karena itu warna di layar review diperlakukan sebagai saran yang bisa diubah.
+1. **Top-1 classifier 17 kelas adalah 89,84% pada 1.526 foto uji.** Angka itu termasuk 251 foto negatif yang memang seharusnya ditolak. Pada 992 foto flat-lay berisi pakaian asli, laporan branch mencatat top-1 85,69% dengan 3 penolakan salah (0,30%). Ini belum angka untuk produksi; koreksi pengguna tetap penting.
+2. **Aksesori sekarang punya kelas sendiri, tetapi tetap ditandai.** Model 17 kelas mengenal `Tas`, `Jam_Tangan`, `Kacamata`, dan `Topi`. Walaupun recall-nya tinggi, aksesori kecil mudah tertukar sehingga layar review tetap menandai kategori `Accessories`. Detektor kategori `Accessories` juga masih lemah dengan AP50 0,3821.
+3. **Kelas penolak belum sempurna.** Model bisa menolak `Bukan_Pakaian` dan `Belum_Didukung`, tetapi masih ada kesalahan. Laporan branch mencatat 5 botol parfum yang masih dibaca `Jam_Tangan` dan 2 item `Belum_Didukung` yang masuk `Bukan_Pakaian`. Sebaliknya, 3 dari 992 pakaian asli ikut ditolak.
+4. **Model 17 kelas dilatih dan diukur pada foto flat-lay.** Akurasi pada foto pakaian yang dipakai orang belum diukur untuk model ini. Detektor yang masih dipakai dilatih pada foto Fashionpedia yang menampilkan orang memakai pakaian, jadi domain detektor dan classifier berbeda. ADR-0013 menetapkan kontrak input kembali ke flat-lay.
+5. **Matting bisa ikut mengambil latar.** Warna dominan menjadi kurang akurat. Karena itu warna di layar review diperlakukan sebagai saran yang bisa diubah.
 6. **Pakaian satu potong dipetakan ke Tops.** Gaun masuk ke kategori Tops karena kategori produk hanya lima. Ini keputusan produk yang belum diubah.
 7. **Ambang keyakinan 60% masih sementara.** Ambang ini belum diukur per kelas di perangkat.
 8. **Latensi belum diukur secara resmi.** Waktu proses per scan di HP belum dicatat sebagai angka. Pengukuran bisa ditambahkan dengan stopwatch di pipeline lalu diuji di perangkat.
-9. **Tidak ada evaluasi pengguna nyata.** Yang sudah ada adalah test otomatis, sapuan aset, dan uji di emulator.
+9. **Tidak ada evaluasi pengguna nyata.** Yang sudah ada adalah test otomatis, laporan evaluasi test set, dan uji di emulator.
 
 ---
 
@@ -658,7 +673,7 @@ Tabel ini berguna saat dosen bertanya "bagian mana yang AI?"
 | Bagian | Jenis | Apakah dilatih tim? |
 | --- | --- | --- |
 | Detektor pakaian | Deep learning, YOLOv8n detection | Ya, dilatih pada Fashionpedia |
-| Classifier jenis pakaian | Deep learning, YOLOv8n-cls | Ya, dilatih pada crop Fashionpedia |
+| Classifier jenis pakaian | Deep learning, YOLOv8n-cls 17 kelas | Ya, dilatih pada dataset flat-lay scanner_v2 |
 | Pemisah latar | Deep learning, U²-Net small | Tidak, memakai model pra-latih Apache-2.0 |
 | Warna dominan | K-Means, algoritma klasik | Tidak, ditulis di Dart |
 | Skor kecocokan outfit | Aturan berbobot | Tidak |
@@ -672,7 +687,7 @@ Tabel ini berguna saat dosen bertanya "bagian mana yang AI?"
 ### 6.1 Cara tim bekerja
 
 - Repository memakai Git dan GitHub. Pekerjaan dilakukan di branch fitur dan digabung lewat pull request ke branch `develop`.
-- Riwayat repository berisi 287 commit dari Oktober sampai Desember 2026. Ada 5 anggota kelompok yang tercatat di README.
+- Riwayat repository berisi lebih dari 280 commit dari Oktober sampai Desember 2026. Ada 5 anggota kelompok yang tercatat di README.
 - Setiap perubahan penting disertai alasan di commit, ADR, atau dokumen di `docs/`.
 - Ada checklist review di `docs/review-checklist.md` dan catatan review AI di `docs/ai-review-vs-keputusan.md`. Banyak temuan AI diterima, tetapi ada juga yang ditolak karena salah atau karena merusak data. Contohnya, usulan memakai pemeriksaan hash persis untuk duplikat ditolak setelah diukur karena foto latar kosong bisa punya hash mirip. Contoh lain, klaim bahwa perubahan label tidak memengaruhi kombinasi terbukti salah setelah membaca `labels.json`.
 - CI menjalankan format, analyze, dan test untuk setiap pull request.
@@ -696,10 +711,11 @@ python ml_workspace/scripts/tflite_io.py flutter_app/assets/models/garment_class
 python ml_workspace/scripts/tflite_io.py flutter_app/assets/models/garment_detector.tflite
 python ml_workspace/scripts/tflite_io.py flutter_app/assets/models/u2netp_320.tflite
 
-# memeriksa apakah label Dart sesuai dengan daftar kelas
-python ml_workspace/scripts/gen_dart_labels.py --classes ml_workspace/yolo/artifacts/crops/classes.json --check
+# memeriksa apakah label Dart sesuai dengan model 17 kelas yang dikirim
+python ml_workspace/scripts/gen_dart_labels.py --check
 
 # melihat laporan hasil latihan
+cat ml_workspace/scanner_v2/classifier17_report.md
 cat ml_workspace/yolo/artifacts/detector/report.md
 cat ml_workspace/yolo/artifacts/crops/report.md
 cat ml_workspace/yolo/artifacts/report.md
@@ -713,11 +729,13 @@ Berkas bukti utama:
 | Klaim | Berkas bukti |
 | --- | --- |
 | Model dan lisensi | `flutter_app/assets/models/LICENSES.md` |
+| Kontrak label 17 kelas | `ml_workspace/scanner_v2/classes.json`, `ml_workspace/scanner_v2/labels.json` |
+| Hasil classifier 17 kelas (dikirim) | `ml_workspace/scanner_v2/classifier17_report.md` |
 | Hasil detektor | `ml_workspace/yolo/artifacts/detector/report.md` |
-| Hasil classifier 12 kelas | `ml_workspace/yolo/artifacts/crops/report.md` |
+| Hasil classifier 12 kelas (generasi sebelumnya) | `ml_workspace/yolo/artifacts/crops/report.md` |
 | Hasil model 18 kelas | `ml_workspace/yolo/artifacts/report.md` |
 | Hasil model bootstrap 10 kelas | `ml_workspace/bootstrap/artifacts/report.md` |
-| Alasan keputusan | `docs/adr/0001` sampai `0012` |
+| Alasan keputusan | `docs/adr/0001` sampai `0013` |
 | Kontrak multi item | `docs/multi-item-scan.md` |
 | Kontrak database | `supabase/migrations/`, `docs/ERD.md` |
 | Panduan Supabase | `supabase/README.md`, `supabase/PANDUAN-ANGGOTA.md` |
@@ -734,8 +752,9 @@ Berkas bukti utama:
 - Evaluasi pengguna nyata dan pengumpulan data preferensi.
 - Model yang dilatih khusus untuk skor rekomendasi.
 - Perbaikan ambang keyakinan per kelas.
-- Pemisahan kategori `Accessories` menjadi kelas yang lebih spesifik.
-- Penyelarasan kecil antara teks `docs/multi-item-scan.md` dan kode: teks kontrak menyebut classifier yang menang saat kategori berbeda, sedangkan kode `scan_pipeline.dart` memakai kategori detektor jika tersedia. Ini perlu diputuskan dan diselaraskan sebelum presentasi teknis mendalam.
+- Pengukuran akurasi end-to-end dengan detektor dan model 17 kelas pada foto flat-lay.
+- Pengukuran model 17 kelas pada foto pakaian yang dipakai orang.
+- Pemisahan lebih lanjut untuk aksesori atau penolakan yang masih salah.
 
 ---
 
@@ -753,9 +772,9 @@ Berkas bukti utama:
 
 2. Jika memakai Gemini untuk AI Stylist, tambahkan `--dart-define=GEMINI_API_KEY=...`.
 3. Siapkan akun uji dan beberapa item lemari. Jangan mengandalkan data kosong.
-4. Siapkan foto uji. Menurut ADR-0012, kontrak foto model saat ini adalah foto orang yang memakai pakaian. Pilih foto yang terang dan jelas. Hindari foto dengan banyak aksesori karena kategori `Accessories` masih lemah.
+4. Siapkan foto uji. Menurut ADR-0013, model 17 kelas dilatih dan diukur pada foto flat-lay, misalnya pakaian yang ditata di latar polos. Pilih foto yang terang dan jelas. Hindari foto dengan banyak aksesori kecil karena aksesori masih ditandai untuk diperiksa.
 5. Siapkan cadangan jika jaringan bermasalah. Aplikasi masih bisa membaca cache, tetapi penyimpanan baru membutuhkan koneksi ke Supabase.
-6. Jangan menghafal angka tanpa tahu sumbernya. Buka `docs/adr/0012` dan `flutter_app/assets/models/LICENSES.md` jika dosen meminta bukti model yang dikirim.
+6. Jangan menghafal angka tanpa tahu sumbernya. Buka `docs/adr/0013` dan `flutter_app/assets/models/LICENSES.md` jika dosen meminta bukti model yang dikirim.
 
 ### 7.2 Urutan demo yang disarankan
 
@@ -774,7 +793,7 @@ Berkas bukti utama:
 
 ### 7.3 Kalimat pembuka yang bisa dipakai
 
-> "GAYAKU adalah aplikasi Flutter untuk mengelola lemari pakaian digital dan menyusun kombinasi outfit. Bagian Machine Learning ada di Smart Scanner: kami melatih detektor YOLOv8 untuk menemukan pakaian, memakai U²-Net untuk menghapus latar, dan melatih classifier 12 kelas untuk menamai potongan pakaian. Semua inferensi berjalan di perangkat. Rekomendasi outfit saat ini memakai aturan berbobot, sedangkan AI Stylist memakai Gemini secara opsional dengan aturan lokal sebagai cadangan."
+> "GAYAKU adalah aplikasi Flutter untuk mengelola lemari pakaian digital dan menyusun kombinasi outfit. Bagian Machine Learning ada di Smart Scanner: kami melatih detektor YOLOv8 untuk menemukan pakaian, memakai U²-Net untuk menghapus latar, dan melatih classifier 17 kelas untuk menamai potongan pakaian atau menolak foto yang bukan pakaian. Model 17 kelas mencapai top-1 89,84% dan top-5 99,48% pada 1.526 foto uji. Semua inferensi berjalan di perangkat. Rekomendasi outfit saat ini memakai aturan berbobot, sedangkan AI Stylist memakai Gemini secara opsional dengan aturan lokal sebagai cadangan."
 
 Kalimat ini pendek, jujur, dan langsung menyebut batas antara ML dan aturan.
 
@@ -861,7 +880,7 @@ Widget test menjalankan aplikasi di mesin uji dengan layanan palsu. Contohnya `s
 
 **17. Apa yang diuji oleh CI?**
 
-CI menjalankan `dart format`, `flutter analyze`, dan `flutter test` pada setiap push dan pull request. Versi Flutter dikunci ke 3.47.2 supaya hasilnya stabil. Saat dokumen ini dibuat, 182 test lulus dan analyze bersih.
+CI menjalankan `dart format`, `flutter analyze`, dan `flutter test` pada setiap push dan pull request. Versi Flutter dikunci ke 3.47.2 supaya hasilnya stabil. Saat dokumen ini dibuat, 186 test lulus dan analyze bersih.
 
 **18. Apa keterbatasan aplikasi mobile saat ini?**
 
@@ -871,7 +890,7 @@ Masih ada layar yang membaca Supabase langsung untuk data pelengkap, belum ada a
 
 **19. Jelaskan pipeline Smart Scanner.**
 
-Foto masuk, lalu detektor YOLOv8n mencari kotak pakaian dan kategori kasar. Setiap kotak dipotong. Potongan dihapus latarnya dengan U²-Net small menjadi Cutout. Cutout dibaca warna dominannya dengan K-Means dan diklasifikasi dengan classifier 12 kelas. Hasilnya ditampilkan di layar review untuk dikoreksi pengguna sebelum disimpan.
+Foto masuk, lalu detektor YOLOv8n mencari kotak pakaian dan kategori kasar. Setiap kotak dipotong. Potongan dihapus latarnya dengan U²-Net small menjadi Cutout. Cutout dibaca warna dominannya dengan K-Means dan diklasifikasi dengan classifier 17 kelas. Jika classifier memilih kelas penolak, crop dibuang dan pesannya ditampilkan. Hasil lain ditampilkan di layar review untuk dikoreksi pengguna sebelum disimpan.
 
 **20. Bagian mana yang benar-benar Machine Learning?**
 
@@ -891,27 +910,27 @@ YOLOv8 punya varian deteksi dan klasifikasi, toolchain yang mapan, dan mudah dil
 
 **24. Kenapa classifier dijalankan pada Cutout atau crop, bukan foto mentah?**
 
-Data latih classifier berupa crop pakaian dengan latar yang sudah dipotong. Jika classifier menerima foto mentah yang berisi latar, meja, atau orang, bentuk yang dilihat model berbeda dari bentuk saat latihan. Memotong latar lebih dulu membuat input model mirip dengan data latih.
+Model 17 kelas dilatih pada foto flat-lay pakaian, lalu di aplikasi classifier menerima Cutout atau crop 224 px. Memotong latar lebih dulu membuat objek yang dilihat model lebih fokus, walaupun model 17 kelas sendiri dilatih pada foto flat-lay tanpa tahap matte.
 
-**25. Kenapa sekarang 12 kelas, bukan 10 atau 18 kelas?**
+**25. Kenapa sekarang 17 kelas, bukan 10, 12, atau 18 kelas?**
 
-Model 10 kelas adalah model bootstrap dari data CC0. Model 18 kelas adalah hasil penggabungan dua sumber data. Setelah keputusan memakai detektor, classifier dilatih ulang pada crop Fashionpedia. Fashionpedia hanya bisa memberi label pada 12 kelas pakaian yang tersedia, jadi kelasnya menjadi 12. Keputusan ini ada di ADR-0012.
+Model 10 kelas adalah model bootstrap dari data CC0. Model 18 kelas adalah hasil penggabungan dua sumber data. Model 12 kelas adalah classifier Fashionpedia sebelumnya. Model yang dikirim sekarang adalah classifier 17 kelas dari dataset flat-lay scanner_v2: 15 jenis pakaian ditambah 2 kelas penolak, `Bukan_Pakaian` dan `Belum_Didukung`. Keputusan ini ada di ADR-0013 dan daftar kelasnya di `ml_workspace/scanner_v2/classes.json`.
 
 **26. Berapa akurasi model yang dikirim sekarang?**
 
-Detektor: mAP50 0,7081 dan mAP50-95 0,5417. Classifier 12 kelas: top-1 67,84%, top-5 96,31%, dan macro-F1 0,6675 pada 2.276 crop test.
+Detektor: mAP50 0,7081 dan mAP50-95 0,5417. Classifier 17 kelas: top-1 89,84%, top-5 99,48%, dan macro-F1 0,8879 pada 1.526 foto test. Angka 67,84% adalah milik classifier 12 kelas generasi sebelumnya.
 
 **27. Apa arti top-1, top-5, macro-F1, dan mAP?**
 
 Top-1 adalah persentase tebakan pertama yang benar. Top-5 adalah persentase jawaban benar ada di lima teratas. Macro-F1 adalah rata-rata F1 semua kelas dengan bobot sama. mAP adalah rata-rata precision deteksi pada ambang IoU tertentu. Penjelasan lengkap ada di bagian 4.5.
 
-**28. Kenapa top-1 67,84% tidak bisa disebut bagus?**
+**28. Kenapa top-1 89,84% belum boleh disebut sempurna?**
 
-Angka itu belum tinggi untuk produksi. Namun angka itu diukur pada crop pakaian yang dipakai orang, dengan 12 kelas yang saling mirip. Top-5 96,31% menunjukkan model cukup berguna untuk menawarkan kandidat. Karena itu aplikasi menyediakan layar koreksi, bukan menganggap hasil model selalu benar.
+Karena angka itu diukur pada 1.526 foto uji 17 kelas, termasuk 251 foto negatif yang seharusnya ditolak. Pada 992 foto flat-lay berisi pakaian asli, laporan branch mencatat top-1 85,69% dengan 3 penolakan salah (0,30%). Model masih bisa salah pada kelas yang mirip, misalnya Mantel, Kemeja, Sweter, dan Gaun. Karena itu aplikasi tetap menyediakan layar koreksi.
 
-**29. Kenapa akurasi model 10 kelas 91,94% lebih tinggi?**
+**29. Kenapa akurasi model 10 kelas 91,94% lebih tinggi daripada 89,84%?**
 
-Karena tugasnya berbeda. Model 10 kelas dilatih dan diuji pada foto produk berlatar putih dengan 10 kelas. Model 12 kelas dilatih dan diuji pada crop Fashionpedia dengan 12 kelas. Jumlah kelas, data, dan tingkat kesulitan berbeda, jadi angka tidak boleh dibandingkan langsung.
+Karena tugasnya berbeda. Model 10 kelas dilatih dan diuji pada foto produk berlatar putih dengan 10 kelas, sedangkan model 17 kelas diuji pada 1.526 foto flat-lay dengan 17 kelas termasuk dua kelas penolak. Jumlah kelas, data, dan tingkat kesulitan berbeda, jadi angka tidak boleh dibandingkan langsung.
 
 **30. Bagaimana mencegah kebocoran data antara train dan test?**
 
@@ -927,19 +946,19 @@ Ada tiga pengaman: daftar kelas model dicatat di `classes.json`, file label Dart
 
 **33. Bagaimana scan banyak pakaian dalam satu foto bekerja?**
 
-Detektor menghasilkan beberapa kotak. Kotak diurutkan dari yang terbesar, duplikat dengan kategori sama dan IoU di atas 0,70 dibuang, dan maksimal 6 item ditampilkan. Setiap kotak diproses terpisah. Pengguna bisa menghapus item yang salah sebelum menyimpan.
+Detektor menghasilkan beberapa kotak. Kotak diurutkan dari yang terbesar, duplikat dengan kategori sama dan IoU di atas 0,70 dibuang, dan maksimal 6 item ditampilkan. Setiap kotak diproses terpisah. Crop yang ditolak classifier dibuang, sedangkan item lain tetap diproses. Pengguna bisa menghapus item yang salah sebelum menyimpan.
 
 **34. Kenapa aksesori sulit dikenali?**
 
-Kategori `Accessories` di detektor menggabungkan tas, ikat pinggang, dasi, kacamata, jam, dan benda lain. AP50 kategori ini hanya 0,3821. Classifier 12 kelas juga tidak punya kelas tas atau jam tangan. Karena itu item `Accessories` selalu ditandai untuk diperiksa pengguna.
+Model 17 kelas sekarang punya kelas aksesori sendiri: `Tas`, `Jam_Tangan`, `Kacamata`, dan `Topi`. Recall test-nya tinggi, misalnya `Jam_Tangan` 100% dan `Kacamata` 100%. Namun aksesori kecil tetap mudah tertukar, dan kategori `Accessories` pada detektor masih lemah (AP50 0,3821). Karena itu item `Accessories` tetap ditandai untuk diperiksa pengguna.
 
 **35. Apakah model bisa menolak foto yang bukan pakaian?**
 
-Belum. Classifier selalu memilih satu dari 12 kelas. Foto tangkapan layar pun bisa mendapat label. Pengguna harus memakai tombol Edit. Penambahan ambang keyakinan atau kelas "bukan pakaian" adalah pekerjaan berikutnya.
+Bisa, secara terbatas. Model 17 kelas punya kelas penolak `Bukan_Pakaian` dan `Belum_Didukung`. Pada data uji, F1 keduanya 0,964. Namun penolakan belum sempurna: laporan branch mencatat 5 botol parfum yang masih dibaca `Jam_Tangan` dan 2 item `Belum_Didukung` yang masuk `Bukan_Pakaian`. Sebaliknya, 3 dari 992 pakaian asli ikut ditolak.
 
-**36. Kenapa kontrak foto berubah menjadi foto orang?**
+**36. Kenapa kontrak foto kembali ke flat-lay?**
 
-Detektor dilatih pada Fashionpedia, yang berisi foto pakaian yang dipakai orang. Pengukuran pada aset foto datar aplikasi menunjukkan detektor menemukan satu kotak atau tidak sama sekali, sedangkan pada foto gaya Fashionpedia detektor menemukan tiga sampai enam kotak. Karena itu ADR-0012 memilih mengikuti domain data latih.
+Karena model 17 kelas dilatih dan diukur pada data flat-lay. Akurasi pada foto pakaian yang dipakai orang belum diukur untuk model ini. ADR-0013 menggantikan kontrak foto orang dari ADR-0012 untuk model yang dikirim. Detektor masih dilatih pada foto Fashionpedia yang menampilkan orang memakai pakaian, sehingga domain detektor dan classifier berbeda dan perlu diukur end-to-end.
 
 **37. Apakah Smart Scanner butuh internet?**
 
@@ -947,11 +966,11 @@ Tidak untuk inferensi. Model ada di dalam APK dan berjalan di perangkat. Interne
 
 **38. Berapa ukuran model dan berapa lama prosesnya?**
 
-Tiga model berukuran total sekitar 23,19 MB: detektor 12,8 MB, matting 4,6 MB, classifier 5,8 MB. Latensi per scan belum diukur secara resmi. Jika ditanya, jawab terus terang dan sebutkan cara mengukurnya dengan stopwatch di pipeline lalu uji di perangkat.
+Tiga model berukuran total sekitar 23,20 MB: detektor 12,8 MB, matting 4,6 MB, classifier 17 kelas 5,9 MB. Latensi per scan belum diukur secara resmi. Jika ditanya, jawab terus terang dan sebutkan cara mengukurnya dengan stopwatch di pipeline lalu uji di perangkat.
 
 **39. Data apa yang dipakai dan bagaimana lisensinya?**
 
-Data yang pernah dipakai: CC0 `clothing-dataset-small`, `Clothes_Dataset` dari Kaggle, dan Fashionpedia. Model matting berlisensi Apache-2.0. Bobot YOLOv8 berlisensi AGPL-3.0 dan hanya untuk artefak perkuliahan. Foto dan anotasi Fashionpedia mengikuti ketentuan sumbernya. Detail ada di ADR-0002, 0003, 0006, 0007, 0008, dan 0012.
+Model 17 kelas dilatih pada dataset flat-lay scanner_v2: 15 jenis pakaian ditambah dua kelas penolak. Pemetaan sumber dan label ada di `ml_workspace/scanner_v2/labels.json`; laporannya di `ml_workspace/scanner_v2/classifier17_report.md`. Detektor memakai Fashionpedia. Data yang pernah dipakai sebelumnya: CC0 `clothing-dataset-small`, `Clothes_Dataset` dari Kaggle, dan crop Fashionpedia. Model matting berlisensi Apache-2.0. Bobot YOLOv8 berlisensi AGPL-3.0 dan hanya untuk artefak perkuliahan. Detail ada di ADR-0002, 0003, 0006, 0007, 0008, 0012, dan 0013.
 
 **40. Apakah rekomendasi outfit memakai Machine Learning?**
 
@@ -963,33 +982,33 @@ Tidak. AI Stylist memanggil Gemini jika kunci API tersedia. Jika tidak, AI Styli
 
 **42. Bagaimana mengukur keberhasilan model di aplikasi nyata?**
 
-Yang sudah ada: data test held-out, confusion matrix, sapuan foto aset aplikasi, uji di emulator, dan test otomatis. Yang belum ada: evaluasi pengguna nyata, pengukuran latensi, dan pengukuran akurasi per kelas di perangkat. Sebutkan dengan jujur jika ditanya.
+Yang sudah ada: data test held-out model 17 kelas (1.526 foto), confusion matrix, laporan 992 foto flat-lay nyata di branch, 186 test otomatis, dan uji di emulator. Yang belum ada: evaluasi pengguna nyata, pengukuran latensi, pengukuran akurasi per kelas di perangkat, dan pengukuran end-to-end dengan detektor pada foto flat-lay. Sebutkan dengan jujur jika ditanya.
 
 **43. Apa bukti bahwa konversi model tidak rusak?**
 
-Untuk model bootstrap 10 kelas, akurasi `.tflite` sama dengan PyTorch pada 179 gambar yang sama, dengan 179 dari 179 argmax sama. Selisih ONNX dan PyTorch maksimal 2,68e-7. Untuk model 12 kelas, output probabilitas berjumlah 1, yang menunjukkan softmax tetap ada.
+Untuk model bootstrap 10 kelas, akurasi `.tflite` sama dengan PyTorch pada 179 gambar yang sama, dengan 179 dari 179 argmax sama. Selisih ONNX dan PyTorch maksimal 2,68e-7. Untuk model 17 kelas, hasil `tflite_io` menunjukkan input `[1, 224, 224, 3]` NHWC, output `[1, 17]`, dan probe export melihat `Alas_Kaki` dengan skor 0,9998; generator juga mencocokkan 17 kelas model dengan 17 label Dart.
 
 ### 8.4 Pertanyaan yang sering menjebak
 
-**44. Jadi akurasi aplikasi 91,94% atau 67,84%?**
+**44. Jadi angka yang dipakai 89,84%, 67,84%, atau 91,94%?**
 
-Model yang dikirim sekarang adalah classifier 12 kelas dengan top-1 67,84% dan top-5 96,31%. Angka 91,94% milik model bootstrap 10 kelas yang sudah diganti. Jangan mencampur keduanya. Bukti model yang dikirim ada di `flutter_app/assets/models/LICENSES.md` dan ADR-0012.
+Model yang dikirim sekarang adalah classifier 17 kelas dengan top-1 89,84% dan top-5 99,48% pada 1.526 foto uji. Angka 67,84% adalah classifier 12 kelas generasi sebelumnya. Angka 91,94% milik model bootstrap 10 kelas yang lebih lama. Jangan mencampur ketiganya. Bukti model yang dikirim ada di `flutter_app/assets/models/LICENSES.md` dan ADR-0013.
 
-**45. Berarti model baru lebih buruk daripada model lama?**
+**45. Berarti model 17 kelas lebih baik daripada model 12 kelas?**
 
-Tidak bisa disimpulkan begitu. Model baru mengerjakan tugas yang berbeda: 12 kelas pada crop pakaian yang dipakai orang, sedangkan model lama 10 kelas pada foto produk berlatar putih. Perbandingan yang adil harus memakai data uji, kelas, dan split yang sama.
+Pada data flat-lay, model 17 kelas jauh lebih cocok: top-1 89,84% dibanding model 12 kelas yang hanya mencapai 47,78% ketika diuji lintas domain pada 992 foto flat-lay. Tetapi keduanya tetap tidak bisa dibandingkan langsung tanpa menyebut data, kelas, dan split yang sama. Model 12 kelas dilatih pada crop Fashionpedia pakaian yang dipakai orang, sedangkan model 17 kelas dilatih pada flat-lay.
 
 **46. Kalau foto tidak dikirim ke server, kenapa ada bucket `cutouts`?**
 
 Yang tidak dikirim adalah foto mentah untuk inferensi model. Saat pengguna menyimpan item, gambar Cutout transparan diunggah ke bucket privat Supabase supaya lemari bisa disinkronkan ke perangkat lain. Kedua hal ini berbeda dan perlu dijelaskan dengan urutan yang benar.
 
-**47. Kenapa README atau dokumen lama menyebut model bootstrap dan angka 91%?**
+**47. Kenapa README atau dokumen lama menyebut model bootstrap, 12 kelas, dan angka 91%?**
 
-Dokumen lama ditulis sebelum model 12 kelas dan detektor dipasang. Kode, aset model, `LICENSES.md`, dan ADR-0012 adalah sumber kebenaran untuk kondisi sekarang. Lihat bagian 9.
+Dokumen lama ditulis sebelum model 17 kelas dipasang. Kode, aset model, `LICENSES.md`, dan ADR-0013 adalah sumber kebenaran untuk kondisi sekarang. Lihat bagian 9.
 
 **48. Detektor dan classifier memberi kategori berbeda. Mana yang dipakai?**
 
-Di kode saat ini, kategori item diambil dari detektor jika detektor tersedia, sedangkan nama item diambil dari classifier. Teks `docs/multi-item-scan.md` menyebut classifier yang menang saat keduanya berbeda. Perbedaan kecil ini sudah dicatat di bagian 6.3 dan perlu diselaraskan. Jika ditanya, tunjukkan kode yang berjalan dan akui teks dokumennya belum selaras.
+Sekarang kategori classifier yang menang jika keduanya berbeda. Ini sesuai `docs/multi-item-scan.md` dan lebih tepat untuk model 17 kelas yang lebih rinci. Kategori detektor tetap disimpan di `ScanResult` untuk audit. Kode dan teks kontrak sudah selaras untuk aturan ini.
 
 **49. Apakah proyek ini hanya memakai model orang?**
 
@@ -1001,7 +1020,7 @@ Bagian tersulit adalah menyatukan model ke aplikasi tanpa hasil yang menyesatkan
 
 **51. Apa yang akan dilakukan jika diberi waktu tambahan?**
 
-Urutan yang masuk akal: selesaikan fitur proposal yang belum ada, ukur latensi di perangkat, ukur ambang keyakinan per kelas, perbaiki tahap matting untuk foto orang, tambah kelas aksesori, kumpulkan data preferensi pengguna, lalu ubah skor rekomendasi menjadi model yang dilatih jika datanya sudah ada.
+Urutan yang masuk akal: ukur akurasi end-to-end dengan detektor dan model 17 kelas pada foto flat-lay, ukur model 17 kelas pada foto pakaian yang dipakai orang, ukur latensi di perangkat, ukur ambang keyakinan per kelas, perbaiki kelas dan penolakan yang masih salah, selesaikan fitur proposal yang belum ada, kumpulkan data preferensi pengguna, lalu ubah skor rekomendasi menjadi model yang dilatih jika datanya sudah ada.
 
 **52. Apakah aplikasi akan crash jika model tidak ada?**
 
@@ -1017,19 +1036,19 @@ Lima kategori adalah keputusan produk yang tercatat di `CONTEXT.md`: Tops, Botto
 
 **55. Kenapa katalog Kaggle 80 kelas tidak dipakai?**
 
-Rencana itu dibuat sebelum keputusan final model. Setelah detektor dan data Fashionpedia dipilih, label final mengikuti kelas yang bisa diajarkan dari crop Fashionpedia, yaitu 12 kelas. ADR-0011 dan ADR-0012 mencatat perubahan keputusan ini. Katalog Kaggle tetap menjadi bahan eksperimen, bukan model yang dikirim.
+Rencana itu dibuat sebelum keputusan model berubah beberapa kali. Keputusan yang berlaku sekarang ada di ADR-0013: model yang dikirim adalah classifier 17 kelas dari dataset flat-lay scanner_v2. Model katalog Kaggle tetap menjadi bahan eksperimen, bukan model yang dikirim. ADR-0011 dan ADR-0012 mencatat riwayat keputusan sebelumnya.
 
 **56. Apakah sudah diuji di HP fisik?**
 
-Bukti yang ada saat ini adalah test otomatis, uji di emulator, dan screenshot di folder `screenshots/`. Jangan mengklaim uji fisik yang tidak tercatat. Jika diminta, sebutkan rencana pengujian di perangkat fisik dan apa yang ingin diukur, misalnya latensi dan konsistensi hasil.
+Bukti yang ada saat ini adalah test otomatis, laporan evaluasi test set, uji di emulator, dan screenshot di folder `screenshots/`. Jangan mengklaim uji fisik yang tidak tercatat. Jika diminta, sebutkan rencana pengujian di perangkat fisik dan apa yang ingin diukur, misalnya latensi dan konsistensi hasil.
 
 **57. Datasetnya berapa banyak?**
 
-Data akhir yang dikirim memakai Fashionpedia. Detektor dilatih pada 4.030 foto train dan diuji pada 2.000 foto test. Classifier dilatih pada 18.157 crop train, 2.286 crop val, dan diuji pada 2.276 crop test. Sebelumnya ada data CC0 3.068/341/372 dan data gabungan 9.728 foto unik. Semua angka ada di laporan masing-masing.
+Model 17 kelas yang dikirim diuji pada 1.526 foto flat-lay, termasuk 251 foto negatif. Detektor dilatih pada 4.030 foto train Fashionpedia dan diuji pada 2.000 foto test. Classifier 12 kelas sebelumnya dilatih pada 18.157 crop train, 2.286 crop val, dan diuji pada 2.276 crop test. Sebelumnya ada data CC0 3.068/341/372 dan data gabungan 9.728 foto unik. Semua angka ada di laporan masing-masing.
 
 **58. Mengapa memakai ambang keyakinan 60%?**
 
-Itu nilai sementara yang konservatif. Kontrak menyebut ambang akhir perlu diukur per kelas di perangkat karena kelas sulit dan kelas mudah tidak bisa memakai satu ambang yang sama. Nilai 60% dipakai untuk memberi tanda agar pengguna memeriksa.
+Itu nilai sementara yang konservatif. Kontrak menyebut ambang akhir perlu diukur per kelas di perangkat karena kelas sulit dan kelas mudah tidak bisa memakai satu ambang yang sama. Nilai 60% dipakai untuk memberi tanda agar pengguna memeriksa, dan kategori `Accessories` juga tetap ditandai.
 
 ### 8.5 Strategi menjawab saat tidak tahu atau lupa angka
 
@@ -1039,18 +1058,18 @@ Contoh jawaban:
 
 > "Untuk latensi per scan, saya belum mencatat angka resminya. Yang sudah ada adalah waktu pelatihan dan ukuran model. Cara mengukurnya adalah menambahkan pencatat waktu di `scan_pipeline.dart`, lalu menjalankan scan beberapa kali di perangkat dan mengambil median."
 
-> "Saya lupa angka persisnya, tetapi sumbernya ada di `ml_workspace/yolo/artifacts/crops/report.md`. Yang saya ingat, top-1 sekitar 68% dan top-5 sekitar 96% pada 2.276 crop test."
+> "Saya lupa angka persisnya, tetapi sumbernya ada di `ml_workspace/scanner_v2/classifier17_report.md`. Yang saya ingat, top-1 sekitar 90% dan top-5 sekitar 99% pada 1.526 foto uji."
 
 Hal yang sebaiknya tidak dikatakan:
 
 | Jangan mengatakan | Katakan ini |
 | --- | --- |
-| "Akurasi aplikasi 91,9%." | "Model yang dikirim top-1 67,84% dan top-5 96,31%. Angka 91,9% milik model lama 10 kelas." |
+| "Akurasi aplikasi 91,9%." | "Model 17 kelas yang dikirim top-1 89,84% dan top-5 99,48% pada 1.526 foto uji. Angka 91,9% milik model lama 10 kelas, dan 67,84% milik model 12 kelas sebelumnya." |
 | "Semua foto tidak pernah dikirim ke server." | "Foto mentah tidak dikirim untuk inferensi. Cutout yang disimpan diunggah ke bucket privat." |
 | "Rekomendasi outfit memakai AI." | "Rekomendasi outfit memakai aturan berbobot. AI Stylist memakai Gemini opsional." |
 | "Semua fitur proposal sudah jadi." | "Fitur inti sudah jalan. Smart Affiliate, Outfit Checker, admin katalog, cuaca, dan notifikasi terjadwal belum." |
-| "Aksesori sudah dikenali." | "Kategori Accessories masih lemah, AP50 0,3821, dan selalu ditandai untuk diperiksa." |
-| "Modelnya akurat 100%." | "Tidak. Ada confusion matrix dan keterbatasan yang kami catat." |
+| "Semua aksesori otomatis benar." | "Model 17 kelas mengenal Tas, Jam_Tangan, Kacamata, dan Topi, tetapi item Accessories tetap ditandai untuk diperiksa." |
+| "Modelnya akurat 100%." | "Tidak. Ada confusion matrix, 3 penolakan salah dari 992 pakaian asli, dan keterbatasan yang kami catat." |
 | "Latensinya cepat." | "Latensi belum diukur. Semua inferensi berjalan di perangkat." |
 
 ### 8.6 Angka penting untuk dihafal
@@ -1058,10 +1077,11 @@ Hal yang sebaiknya tidak dikatakan:
 | Hal | Angka |
 | --- | --- |
 | Jumlah model di aplikasi | 3 |
-| Total ukuran model | 23,19 MB |
+| Total ukuran model | 23,20 MB |
 | Detektor | YOLOv8n, 5 kategori, mAP50 0,7081, mAP50-95 0,5417 |
-| Classifier yang dikirim | 12 kelas, top-1 67,84%, top-5 96,31%, macro-F1 0,6675 |
-| Data uji classifier | 2.276 crop |
+| Classifier yang dikirim | 17 kelas (15 pakaian + 2 penolak), top-1 89,84%, top-5 99,48%, macro-F1 0,8879 |
+| Data uji classifier 17 kelas | 1.526 foto |
+| Model 12 kelas (generasi sebelumnya) | top-1 67,84%, top-5 96,31%, macro-F1 0,6675 |
 | Model 18 kelas (tidak dikirim) | top-1 81,55%, top-5 98,08%, macro-F1 0,7968 |
 | Model 10 kelas (model lama) | test 91,94% |
 | Kategori lemari | 5 |
@@ -1071,10 +1091,10 @@ Hal yang sebaiknya tidak dikatakan:
 | Ambang skor detektor | 0,25 |
 | Ambang IoU duplikat | 0,70 |
 | Ambang tanda keyakinan | 60% |
-| Jumlah test | 182 lulus |
-| File Dart di `lib/` | 48 file, sekitar 19.866 baris |
+| Jumlah test | 186 lulus |
+| File Dart di `lib/` | 48 file, sekitar 19.900 baris |
 | File test | 27 file |
-| Commit repository | 287 commit sampai Desember 2026 |
+| Commit repository | lebih dari 280 commit sampai Desember 2026 |
 | Tabel Supabase utama | 4: profiles, wardrobe_items, outfit_looks, planner_entries |
 | Bucket Supabase | 2: avatars, cutouts |
 
@@ -1086,9 +1106,9 @@ Kode adalah sumber kebenaran. Beberapa dokumen di repository belum mengikuti per
 
 | Dokumen | Perbedaan dengan kondisi sekarang | Yang harus dipakai |
 | --- | --- | --- |
-| `README.md` | Status Scanner masih menyebut model bootstrap. Status fitur seperti Wardrobe, Planner, dan rekomendasi masih "dalam pengembangan", padahal sudah ada di kode | Laporan ini, `docs/adr/0012`, `LICENSES.md` |
-| `docs/PRESENTASI-ML.md` | Ditulis untuk kondisi model 10 kelas yang dikirim dan model 18 kelas yang dilatih. Jumlah test disebut 62, padahal sekarang 182 | Laporan ini untuk angka model sekarang; laporan di `ml_workspace/yolo/artifacts/crops/report.md` dan `detector/report.md` |
-| `ml_workspace/README.md` | Tabel "Where the models stand" masih menyebut classifier bootstrap 10 kelas yang dikirim | `flutter_app/assets/models/LICENSES.md` dan ADR-0012 |
+| `README.md` | Status Scanner masih menyebut model bootstrap. Status fitur seperti Wardrobe, Planner, dan rekomendasi masih "dalam pengembangan", padahal sudah ada di kode | Laporan ini, `docs/adr/0013`, `LICENSES.md` |
+| `docs/PRESENTASI-ML.md` | Ditulis untuk kondisi model 10 kelas yang dikirim dan model 18 kelas yang dilatih. Jumlah test disebut 62, padahal sekarang 186 | Laporan ini untuk angka model sekarang; laporan di `ml_workspace/scanner_v2/classifier17_report.md` dan `ml_workspace/yolo/artifacts/detector/report.md` |
+| `ml_workspace/README.md` | Tabel "Where the models stand" masih menyebut classifier bootstrap 10 kelas yang dikirim | `flutter_app/assets/models/LICENSES.md` dan ADR-0013 |
 | `supabase/README.md` | Bagian "Not covered yet" masih menyebut avatar belum ada, planner belum ada, dan folder `cutouts` sudah pensiun. Kenyataannya bucket `cutouts` dipakai lagi sebagai bucket privat dengan signed URL, dan planner sudah ada | Migrasi terbaru di `supabase/migrations/` dan `supabase/README.md` bagian yang lebih baru |
 | `supabase/PANDUAN-ANGGOTA.md` | Masih menyebut layar wardrobe hanya membaca SQLite dan `occasions` belum punya kolom | Migrasi `20261108120000` dan kode `lib/state/wardrobe_sync.dart` |
 | `docs/ERD.md` | Masih menyebut backend belum ada dan kombinasi hanya di memori | Migrasi Supabase, `lib/services/outfit_service.dart`, `lib/state/outfit_store.dart` |
@@ -1142,11 +1162,13 @@ Jika dosen membuka dokumen lama, katakan terus terang bahwa dokumen itu belum di
 | Menjelaskan skema database | `supabase/migrations/`, `docs/ERD.md` |
 | Menjelaskan model dan lisensi | `flutter_app/assets/models/LICENSES.md` |
 | Menjelaskan hasil detektor | `ml_workspace/yolo/artifacts/detector/report.md` |
-| Menjelaskan hasil classifier 12 kelas | `ml_workspace/yolo/artifacts/crops/report.md` |
+| Menjelaskan hasil classifier 17 kelas (dikirim) | `ml_workspace/scanner_v2/classifier17_report.md` |
+| Menjelaskan kontrak label 17 kelas | `ml_workspace/scanner_v2/classes.json`, `ml_workspace/scanner_v2/labels.json` |
+| Menjelaskan hasil classifier 12 kelas (generasi sebelumnya) | `ml_workspace/yolo/artifacts/crops/report.md` |
 | Menjelaskan hasil model 18 kelas | `ml_workspace/yolo/artifacts/report.md` |
 | Menjelaskan hasil model 10 kelas | `ml_workspace/bootstrap/artifacts/report.md` |
 | Menjelaskan data duplikat dan pembersihan | `ml_workspace/scripts/merge_datasets.py`, `ml_workspace/yolo/artifacts/merged_dataset.json` |
-| Menjelaskan keputusan desain | `docs/adr/0001` sampai `0012` |
+| Menjelaskan keputusan desain | `docs/adr/0001` sampai `0013` |
 | Menjelaskan kontrak multi pakaian | `docs/multi-item-scan.md` |
 | Menjelaskan UI dan tema | `design/`, `design.md`, `flutter_app/lib/theme/app_theme.dart` |
 | Menjelaskan pengujian | `flutter_app/test/`, `.github/workflows/ci.yml` |

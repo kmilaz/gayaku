@@ -189,11 +189,11 @@ class RuleBasedRecommender {
     final formalityScore = subscores.formality;
     final colorScore = subscores.color;
     final occasionScore = subscores.occasion;
+    // Rank Sum weights (Stillwell et al., 1981): 3/6, 2/6, 1/6.
     final weights = switch (occasion) {
-      'Formal' => (color: 0.30, formality: 0.50, occasion: 0.20),
-      'Smart-Casual' => (color: 0.45, formality: 0.35, occasion: 0.20),
-      'Kasual' || 'Sport' => (color: 0.55, formality: 0.20, occasion: 0.25),
-      _ => (color: 0.50, formality: 0.30, occasion: 0.20),
+      'Formal' => (color: 2 / 6, formality: 3 / 6, occasion: 1 / 6),
+      'Smart-Casual' => (color: 3 / 6, formality: 2 / 6, occasion: 1 / 6),
+      _ => (color: 3 / 6, formality: 1 / 6, occasion: 2 / 6),
     };
     final totalScore =
         colorScore * weights.color +

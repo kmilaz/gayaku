@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/wardrobe.dart';
 import '../theme/app_theme.dart';
 import '../widgets/placeholder_image.dart';
+import '../widgets/app_snackbar.dart';
 
 class OutfitDetailScreen extends StatefulWidget {
   const OutfitDetailScreen({super.key, required this.look});
@@ -34,11 +35,9 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
 
   void _toggleFavorite() {
     setState(() => _isFavorite = !_isFavorite);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_isFavorite ? 'Look saved to favorites' : 'Look removed'),
-        behavior: SnackBarBehavior.floating,
-      ),
+    showSuccessSnackBar(
+      context,
+      _isFavorite ? 'Look saved to favorites' : 'Look removed',
     );
   }
 
@@ -133,7 +132,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                         fontSize: 11,
                         height: 15 / 11,
                         fontWeight: FontWeight.w600,
-                        color: palette.action,
+                        color: palette.actionInk,
                       ),
                     ),
                   ],
@@ -202,9 +201,7 @@ class _OutfitDetailScreenState extends State<OutfitDetailScreen> {
                       child: FilledButton.icon(
                         onPressed: _toggleFavorite,
                         icon: Icon(
-                          _isFavorite
-                              ? Icons.favorite
-                              : Icons.favorite_border,
+                          _isFavorite ? Icons.favorite : Icons.favorite_border,
                           size: 18,
                         ),
                         label: Text(
@@ -245,45 +242,43 @@ class _HeroLook extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     return ClipRRect(
-        borderRadius: const BorderRadius.all(Radius.circular(32)),
-        child: SizedBox(
-          height: 320,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              PlaceholderImage(
-                imagePath: look.imagePath,
-                icon: Icons.checkroom,
-                color: palette.surfaceMuted,
-              ),
-              Positioned(
-                left: 14,
-                bottom: 14,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.ink.withValues(alpha: 0.78),
-                    borderRadius: const BorderRadius.all(
-                      Radius.circular(999),
-                    ),
-                  ),
-                  child: Text(
-                    look.styleTag,
-                    style: GoogleFonts.inter(
-                      color: palette.onAction,
-                      fontSize: 11,
-                      height: 15 / 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+      borderRadius: const BorderRadius.all(Radius.circular(32)),
+      child: SizedBox(
+        height: 320,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            PlaceholderImage(
+              imagePath: look.imagePath,
+              icon: Icons.checkroom,
+              color: palette.surfaceMuted,
+            ),
+            Positioned(
+              left: 14,
+              bottom: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.canvas.withValues(alpha: 0.78),
+                  borderRadius: const BorderRadius.all(Radius.circular(999)),
+                ),
+                child: Text(
+                  look.styleTag,
+                  style: GoogleFonts.inter(
+                    color: palette.onAction,
+                    fontSize: 11,
+                    height: 15 / 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
     );
   }
 }
@@ -303,65 +298,67 @@ class _LookItems extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     return Row(
-        children: [
-          for (var index = 0; index < items.length; index++)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(right: index == items.length - 1 ? 0 : 8),
-                child: GestureDetector(
-                  onTap: () => onSelected(index),
-                  child: Column(
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        height: 62,
-                        decoration: BoxDecoration(
-                          color: palette.surfaceMuted,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: selectedIndex == index
-                                ? palette.accentInk
-                                : palette.sheet,
-                            width: selectedIndex == index ? 2 : 1,
-                          ),
-                        ),
-                        child: PlaceholderImage(
-                          imagePath: items[index].imagePath,
-                          icon: _iconFor(items[index].icon),
-                          color: palette.surfaceMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        items[index].type,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          height: 15 / 11,
+      children: [
+        for (var index = 0; index < items.length; index++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(
+                right: index == items.length - 1 ? 0 : 8,
+              ),
+              child: GestureDetector(
+                onTap: () => onSelected(index),
+                child: Column(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: palette.surfaceMuted,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
                           color: selectedIndex == index
-                              ? palette.ink
-                              : palette.inkMuted,
-                          fontWeight: selectedIndex == index
-                              ? FontWeight.w600
-                              : FontWeight.normal,
+                              ? palette.accentInk
+                              : palette.sheet,
+                          width: selectedIndex == index ? 2 : 1,
                         ),
                       ),
-                    ],
-                  ),
+                      child: PlaceholderImage(
+                        imagePath: items[index].imagePath,
+                        icon: _iconFor(items[index].icon),
+                        color: palette.surfaceMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      items[index].type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        height: 15 / 11,
+                        color: selectedIndex == index
+                            ? palette.ink
+                            : palette.inkMuted,
+                        fontWeight: selectedIndex == index
+                            ? FontWeight.w600
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-        ],
+          ),
+      ],
     );
   }
 
   IconData _iconFor(String icon) => switch (icon) {
-        'top' => Icons.checkroom,
-        'bottom' => Icons.dry_cleaning,
-        'shoes' => Icons.directions_run,
-        _ => Icons.watch_outlined,
-      };
+    'top' => Icons.checkroom,
+    'bottom' => Icons.dry_cleaning,
+    'shoes' => Icons.directions_run,
+    _ => Icons.watch_outlined,
+  };
 }
 
 class _ColorHarmony extends StatelessWidget {
@@ -373,59 +370,59 @@ class _ColorHarmony extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: palette.sheet,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: const [AppDecorations.panelShadow],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'Color Harmony',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    height: 18 / 13,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
-                  ),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.sheet,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [AppDecorations.panelShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Color Harmony',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  height: 18 / 13,
+                  fontWeight: FontWeight.w600,
+                  color: palette.ink,
                 ),
-                const Spacer(),
-                Text(
-                  '$score% Match',
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    height: 15 / 11,
-                    fontWeight: FontWeight.w600,
-                    color: palette.action,
-                  ),
+              ),
+              const Spacer(),
+              Text(
+                '$score% Match',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  height: 15 / 11,
+                  fontWeight: FontWeight.w600,
+                  color: palette.actionInk,
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: LinearProgressIndicator(
-                value: score / 100,
-                minHeight: 8,
-                backgroundColor: palette.surface,
-                valueColor: AlwaysStoppedAnimation(palette.action),
               ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: LinearProgressIndicator(
+              value: score / 100,
+              minHeight: 8,
+              backgroundColor: palette.surface,
+              valueColor: AlwaysStoppedAnimation(palette.actionInk),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'The colors create a balanced neutral base with a warm accent.',
-              style: GoogleFonts.inter(
-                fontSize: 11,
-                height: 15 / 11,
-                color: palette.inkMuted,
-              ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'The colors create a balanced neutral base with a warm accent.',
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              height: 15 / 11,
+              color: palette.inkMuted,
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 }

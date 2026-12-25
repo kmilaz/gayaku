@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/wardrobe.dart';
 import '../navigation.dart';
+import '../state/outfit_store.dart';
+import '../state/planner_store.dart';
+import '../state/wardrobe_store.dart';
+import '../state/wardrobe_sync.dart';
 import '../theme/app_theme.dart';
 import '../widgets/home_bottom_nav.dart';
+import '../widgets/note.dart';
 import '../widgets/placeholder_image.dart';
+import '../widgets/app_snackbar.dart';
 
 DateTime _mondayOf(DateTime date) {
   final day = DateTime(date.year, date.month, date.day);
@@ -13,71 +21,122 @@ DateTime _mondayOf(DateTime date) {
 }
 
 class WeeklyPlanner extends StatefulWidget {
-  const WeeklyPlanner({super.key});
+  const WeeklyPlanner({super.key, this.showNav = true});
+
+  /// False inside `NavShell`, which draws the one shared bar.
+  final bool showNav;
 
   @override
   State<WeeklyPlanner> createState() => _WeeklyPlannerState();
 }
 
 class _WeeklyPlannerState extends State<WeeklyPlanner> {
-  static const _dayNames = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
-  static const _monthNames = [
-    'JANUARY',
-    'FEBRUARY',
-    'MARCH',
-    'APRIL',
-    'MAY',
-    'JUNE',
-    'JULY',
-    'AUGUST',
-    'SEPTEMBER',
-    'OCTOBER',
-    'NOVEMBER',
-    'DECEMBER',
-  ];
+  static List<String> get _fullDayNames => isIndonesian
+      ? const ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+      : const [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+          'Sunday',
+        ];
+
+  static List<String> get _monthNames => isIndonesian
+      ? const [
+          'JANUARI',
+          'FEBRUARI',
+          'MARET',
+          'APRIL',
+          'MEI',
+          'JUNI',
+          'JULI',
+          'AGUSTUS',
+          'SEPTEMBER',
+          'OKTOBER',
+          'NOVEMBER',
+          'DESEMBER',
+        ]
+      : const [
+          'JANUARY',
+          'FEBRUARY',
+          'MARCH',
+          'APRIL',
+          'MAY',
+          'JUNE',
+          'JULY',
+          'AUGUST',
+          'SEPTEMBER',
+          'OCTOBER',
+          'NOVEMBER',
+          'DECEMBER',
+        ];
 
   DateTime _weekStart = _mondayOf(DateTime.now());
-  int _selectedDay = -1;
-  bool _showEmptyDays = true;
-  final Map<DateTime, _PlannedOutfit> _outfits = _savedOutfits;
+  int _selectedDay = 0;
 
-  static final Map<DateTime, _PlannedOutfit> _savedOutfits = {};
-  static final Set<DateTime> _seededMonths = {};
+  /// The plan as look cards. Rows come from Supabase and are re-rendered when
+  /// the plan, the combinations or the catalog change.
+  Map<DateTime, _PlannedOutfit> get _outfits => _renderPlan(
+    plannerEntries.value,
+    savedOutfits.value,
+    wardrobeItems.value,
+  );
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    final month = DateTime(now.year, now.month);
-    if (_seededMonths.add(month)) {
-      _outfits.putIfAbsent(
-        DateTime(now.year, now.month, 12),
-        () => _PlannedOutfit(
-          look: favoriteLooks[0],
-          occasion: 'Coffee with friends',
-          complete: false,
-        ),
-      );
-      _outfits.putIfAbsent(
-        DateTime(now.year, now.month, 13),
-        () => _PlannedOutfit(
-          look: favoriteLooks[1],
-          occasion: 'Office day',
-          complete: false,
-        ),
-      );
+    _selectedDay = _dayIndexFor(DateTime.now(), _weekStart);
+    plannerEntries.addListener(_refresh);
+    savedOutfits.addListener(_refresh);
+    wardrobeItems.addListener(_refresh);
+    unawaited(_initBackendData());
+  }
+
+  Future<void> _initBackendData() async {
+    try {
+      await loadWardrobeFromBackend();
+      await loadOutfitsFromBackend();
+      await loadPlannerFromBackend();
+    } catch (error) {
+      _showBackendError(error);
     }
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  void _showBackendError(Object error) {
+    if (!mounted) return;
+    final message = error is OutfitException
+        ? error.message
+        : 'Gagal memuat data planner. Coba lagi.';
+    showNote(context, message);
+  }
+
+  @override
+  void dispose() {
+    plannerEntries.removeListener(_refresh);
+    savedOutfits.removeListener(_refresh);
+    wardrobeItems.removeListener(_refresh);
+    super.dispose();
   }
 
   List<DateTime> get _weekDates =>
       List.generate(7, (index) => _weekStart.add(Duration(days: index)));
 
-  int get _plannedCount => _weekDates.where(_outfits.containsKey).length;
+  /// Index 0..6 for [date] in [weekStart], or 0 when it is another week.
+  int _dayIndexFor(DateTime date, DateTime weekStart) {
+    final day = DateTime(date.year, date.month, date.day);
+    final diff = day.difference(weekStart).inDays;
+    return diff >= 0 && diff < 7 ? diff : 0;
+  }
 
   void _changeWeek(int amount) {
     setState(() {
       _weekStart = _weekStart.add(Duration(days: amount * 7));
-      _selectedDay = -1;
     });
   }
 
@@ -98,21 +157,41 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
 
   Future<void> _editOutfit(DateTime date) async {
     final current = _outfits[date];
-    final result = await showDialog<_PlannedOutfit>(
+    final result = await showDialog<PlannerEntry>(
       context: context,
-      builder: (_) => _PlanOutfitDialog(current: current),
+      builder: (_) => _PlanOutfitDialog(day: date, current: current),
     );
-    if (result != null && mounted) {
-      setState(() => _outfits[date] = result);
+    if (result == null || !mounted) return;
+    try {
+      await savePlannerEntry(result);
+      if (mounted) {
+        showSuccessSnackBar(
+          context,
+          isIndonesian
+              ? 'Jadwal outfit berhasil disimpan'
+              : 'Outfit schedule saved',
+        );
+      }
+    } catch (error) {
+      _showBackendError(error);
     }
   }
 
-  void _toggleComplete(DateTime date) {
+  Future<void> _toggleComplete(DateTime date) async {
     final outfit = _outfits[date];
     if (outfit == null) return;
-    setState(() {
-      _outfits[date] = outfit.copyWith(complete: !outfit.complete);
-    });
+    try {
+      await savePlannerEntry(
+        PlannerEntry(
+          day: date,
+          outfitId: outfit.outfitId,
+          occasion: outfit.occasion,
+          complete: !outfit.complete,
+        ),
+      );
+    } catch (error) {
+      _showBackendError(error);
+    }
   }
 
   Future<void> _confirmClearOutfit(DateTime date) async {
@@ -122,7 +201,7 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: palette.sheet,
         title: Text(
-          'Clear this day?',
+          isIndonesian ? 'Hapus jadwal hari ini?' : 'Clear this day?',
           style: GoogleFonts.bricolageGrotesque(
             fontSize: 24,
             height: 30 / 24,
@@ -130,13 +209,15 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
             color: palette.ink,
           ),
         ),
-        content: const Text(
-          'This will remove the outfit planned for this day.',
+        content: Text(
+          isIndonesian
+              ? 'Tindakan ini akan menghapus outfit yang dijadwalkan untuk hari ini.'
+              : 'This will remove the outfit planned for this day.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(isIndonesian ? 'Batal' : 'Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -144,243 +225,241 @@ class _WeeklyPlannerState extends State<WeeklyPlanner> {
               foregroundColor: palette.onAction,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Clear'),
+            child: Text(isIndonesian ? 'Hapus' : 'Clear'),
           ),
         ],
       ),
     );
-    if (shouldClear == true && mounted) {
-      setState(() => _outfits.remove(date));
+    if (shouldClear != true || !mounted) return;
+    try {
+      await deletePlannerEntry(date);
+      if (mounted) {
+        showSuccessSnackBar(
+          context,
+          isIndonesian
+              ? 'Jadwal outfit berhasil dihapus'
+              : 'Outfit schedule cleared',
+        );
+      }
+    } catch (error) {
+      _showBackendError(error);
     }
-  }
-
-  Future<void> _showSettings() async {
-    final palette = AppColors.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: palette.sheet,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(24)),
-      ),
-      builder: (_) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Planner settings',
-                style: GoogleFonts.bricolageGrotesque(
-                  fontSize: 24,
-                  height: 30 / 24,
-                  fontWeight: FontWeight.bold,
-                  color: palette.ink,
-                ),
-              ),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                activeThumbColor: palette.action,
-                title: const Text('Show days without an outfit'),
-                value: _showEmptyDays,
-                onChanged: (value) {
-                  setState(() => _showEmptyDays = value);
-                  setSheetState(() {});
-                },
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        _changeWeek(-1);
-                        setSheetState(() {});
-                      },
-                      icon: const Icon(Icons.chevron_left),
-                      label: const Text('Previous week'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        _changeWeek(1);
-                        setSheetState(() {});
-                      },
-                      icon: const Icon(Icons.chevron_right),
-                      label: const Text('Next week'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final dates = _weekDates;
+    final selectedDate = dates[_selectedDay];
+    final outfit = _outfits[selectedDate];
     return Scaffold(
       backgroundColor: palette.canvas,
       body: SafeArea(
+        // The shell's nav already reserves the bottom inset, so only add it
+        // when this screen owns the nav.
+        bottom: widget.showNav,
         child: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
+              child: RefreshIndicator(
+                color: palette.action,
+                backgroundColor: palette.sheet,
+                onRefresh: () async {
+                  try {
+                    await loadWardrobeFromBackend();
+                    await loadOutfitsFromBackend();
+                    await loadPlannerFromBackend();
+                  } catch (error) {
+                    _showBackendError(error);
+                  }
+                },
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // The hero fills the space left after the header, day row,
+                    // padding, and date strip so the strip sits at the bottom.
+                    final heroHeight = (constraints.maxHeight - 230).clamp(
+                      240.0,
+                      double.infinity,
+                    );
+                    return SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (constraints.maxHeight - 20).clamp(
+                            0.0,
+                            double.infinity,
+                          ),
+                        ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              _weekHeader(dates),
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                height: 15 / 11,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1.1,
-                                color: palette.inkMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Weekly Planner',
+                              isIndonesian
+                                  ? 'Kalender Outfit'
+                                  : 'Outfit Calendar',
+                              textAlign: TextAlign.center,
                               style: GoogleFonts.bricolageGrotesque(
-                                fontSize: 24,
-                                height: 30 / 24,
+                                fontSize: 20,
+                                height: 26 / 20,
                                 fontWeight: FontWeight.bold,
                                 color: palette.ink,
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                IconButton(
+                                  tooltip: isIndonesian
+                                      ? 'Minggu lalu'
+                                      : 'Previous week',
+                                  onPressed: () => _changeWeek(-1),
+                                  icon: const Icon(
+                                    Icons.chevron_left,
+                                    size: 20,
+                                  ),
+                                  color: palette.accentInk,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    _weekHeader(dates),
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      height: 18 / 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.inkMuted,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: isIndonesian
+                                      ? 'Minggu depan'
+                                      : 'Next week',
+                                  onPressed: () => _changeWeek(1),
+                                  icon: const Icon(
+                                    Icons.chevron_right,
+                                    size: 20,
+                                  ),
+                                  color: palette.accentInk,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ],
+                            ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _fullDayNames[selectedDate.weekday - 1],
+                                        style: GoogleFonts.bricolageGrotesque(
+                                          fontSize: 24,
+                                          height: 30 / 24,
+                                          fontWeight: FontWeight.bold,
+                                          color: palette.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${selectedDate.day} ${_monthTitle(selectedDate.month)}',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          height: 18 / 13,
+                                          color: palette.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_isSameDay(selectedDate, DateTime.now()))
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.accentTint,
+                                      borderRadius: AppRadius.pill,
+                                    ),
+                                    child: Text(
+                                      isIndonesian ? 'Hari ini' : 'Today',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        height: 18 / 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: palette.ink,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: heroHeight,
+                              child: outfit == null
+                                  ? _PlannerEmptyHero(
+                                      dayName:
+                                          _fullDayNames[selectedDate.weekday -
+                                              1],
+                                      onPlan: () => _editOutfit(selectedDate),
+                                    )
+                                  : _FeaturedOutfit(
+                                      outfit: outfit,
+                                      onEdit: () => _editOutfit(selectedDate),
+                                      onToggleComplete: () =>
+                                          _toggleComplete(selectedDate),
+                                      onClear: () =>
+                                          _confirmClearOutfit(selectedDate),
+                                    ),
+                            ),
+                            const SizedBox(height: 14),
+                            _WeekDateStrip(
+                              dates: dates,
+                              selectedDay: _selectedDay,
+                              monthNames: _monthNames,
+                              onSelect: (index) =>
+                                  setState(() => _selectedDay = index),
+                            ),
                           ],
                         ),
                       ),
-                      IconButton.filledTonal(
-                        tooltip: 'Planner settings',
-                        onPressed: _showSettings,
-                        style: IconButton.styleFrom(
-                          backgroundColor: palette.surface,
-                          foregroundColor: palette.ink,
-                          fixedSize: const Size(46, 46),
-                        ),
-                        icon: const Icon(Icons.tune_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  _WeekSummary(plannedCount: _plannedCount),
-                  const SizedBox(height: 20),
-                  for (var dayIndex = 0; dayIndex < 7; dayIndex++)
-                    if (_showEmptyDays || _outfits.containsKey(dates[dayIndex]))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _buildDayRow(dayIndex, dates[dayIndex]),
-                      ),
-                ],
+                    );
+                  },
+                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: HomeBottomNav(
-                currentIndex: 3,
-                onTap: (index) => openNavDestination(context, index),
+            if (widget.showNav)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                child: HomeBottomNav(
+                  currentIndex: 3,
+                  onTap: (index) => openNavDestination(context, index),
+                ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDayRow(int dayIndex, DateTime date) {
-    final palette = AppColors.of(context);
-    final outfit = _outfits[date];
-    final isSelected = dayIndex == _selectedDay;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 52,
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-              Text(
-                _dayNames[dayIndex],
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? palette.action : palette.inkMuted,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: isSelected
-                    ? BoxDecoration(
-                        color: palette.surface,
-                        shape: BoxShape.circle,
-                      )
-                    : null,
-                child: Text(
-                  '${date.day}',
-                  style: GoogleFonts.bricolageGrotesque(
-                    fontSize: 16,
-                    height: 23 / 16,
-                    fontWeight: FontWeight.bold,
-                    color: palette.ink,
-                  ),
-                ),
-              ),
-              if (dayIndex < 6)
-                Container(
-                  width: 1,
-                  height: outfit != null && isSelected ? 300 : 48,
-                  color: isSelected
-                      ? palette.accent.withValues(alpha: 0.55)
-                      : palette.surface,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: outfit == null
-              ? _EmptyDayCard(
-                  dayName: _dayNames[dayIndex],
-                  onTap: () => _editOutfit(date),
-                )
-              : isSelected
-              ? _FeaturedOutfit(
-                  outfit: outfit,
-                  onEdit: () => _editOutfit(date),
-                  onToggleComplete: () => _toggleComplete(date),
-                  onClear: () => _confirmClearOutfit(date),
-                )
-              : _CompactOutfit(
-                  outfit: outfit,
-                  onTap: () => setState(() => _selectedDay = dayIndex),
-                  onToggleComplete: () => _toggleComplete(date),
-                ),
-        ),
-      ],
-    );
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  String _monthTitle(int month) {
+    final raw = _monthNames[month - 1].toLowerCase();
+    return '${raw[0].toUpperCase()}${raw.substring(1)}';
   }
 }
 
 class _PlanOutfitDialog extends StatefulWidget {
-  const _PlanOutfitDialog({required this.current});
+  const _PlanOutfitDialog({required this.day, required this.current});
 
+  final DateTime day;
   final _PlannedOutfit? current;
 
   @override
@@ -391,13 +470,18 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
   late final TextEditingController _occasionController = TextEditingController(
     text: widget.current?.occasion ?? '',
   );
-  Look? _selectedLook;
+  String? _selectedOutfitId;
 
   @override
   void initState() {
     super.initState();
-    _selectedLook = widget.current?.look;
+    _selectedOutfitId = widget.current?.outfitId;
     _occasionController.addListener(_refresh);
+    if (savedOutfits.value.isEmpty) {
+      loadOutfitsFromBackend().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   void _refresh() {
@@ -421,7 +505,9 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
         borderRadius: BorderRadius.all(Radius.circular(24)),
       ),
       title: Text(
-        current == null ? 'Plan outfit' : 'Edit outfit',
+        current == null
+            ? (isIndonesian ? 'Rencanakan outfit' : 'Plan outfit')
+            : (isIndonesian ? 'Edit outfit' : 'Edit outfit'),
         style: GoogleFonts.bricolageGrotesque(
           fontSize: 24,
           height: 30 / 24,
@@ -437,92 +523,112 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
             TextField(
               controller: _occasionController,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Occasion',
-                hintText: 'e.g. Work, dinner, or weekend',
+              decoration: InputDecoration(
+                labelText: isIndonesian ? 'Acara' : 'Occasion',
+                hintText: isIndonesian
+                    ? 'mis. Kerja, makan malam, atau akhir pekan'
+                    : 'e.g. Work, dinner, or weekend',
               ),
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: 158,
-                ),
-                itemCount: favoriteLooks.length,
-                itemBuilder: (context, index) {
-                  final look = favoriteLooks[index];
-                  final isSelected = _selectedLook?.id == look.id;
-                  return Card(
-                    clipBehavior: Clip.antiAlias,
-                    shape: RoundedRectangleBorder(
-                      side: BorderSide(
-                        color: isSelected
-                            ? palette.accentInk
-                            : Colors.transparent,
-                        width: 2,
+              child: savedOutfits.value.isEmpty
+                  ? Center(
+                      child: Text(
+                        isIndonesian
+                            ? 'Belum ada kombinasi. Simpan satu di tab Kombinasi.'
+                            : 'No combinations yet. Save one in the Combinations tab.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: palette.inkMuted,
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: InkWell(
-                      onTap: () => setState(() {
-                        _selectedLook = look;
-                      }),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: Stack(
-                              fit: StackFit.expand,
+                    )
+                  : GridView.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            mainAxisExtent: 158,
+                          ),
+                      itemCount: savedOutfits.value.length,
+                      itemBuilder: (context, index) {
+                        final outfit = savedOutfits.value[index];
+                        final look = lookFromOutfit(
+                          outfit,
+                          wardrobeItems.value,
+                        );
+                        final isSelected = _selectedOutfitId == outfit.id;
+                        return Card(
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            side: BorderSide(
+                              color: isSelected
+                                  ? palette.accentInk
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: InkWell(
+                            onTap: () => setState(() {
+                              _selectedOutfitId = outfit.id;
+                            }),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                PlaceholderImage(
-                                  imagePath: look.imagePath,
-                                  icon: Icons.checkroom_outlined,
-                                ),
-                                if (isSelected)
-                                  Positioned(
-                                    top: 8,
-                                    right: 8,
-                                    child: Icon(
-                                      Icons.check_circle,
-                                      color: palette.accentInk,
-                                      shadows: [
-                                        Shadow(
-                                          color: palette.ink.withValues(
-                                            alpha: 0.35,
+                                Expanded(
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      PlaceholderImage(
+                                        imagePath: look.imagePath,
+                                        icon: Icons.checkroom_outlined,
+                                      ),
+                                      if (isSelected)
+                                        Positioned(
+                                          top: 8,
+                                          right: 8,
+                                          child: Icon(
+                                            Icons.check_circle,
+                                            color: palette.accentInk,
+                                            shadows: [
+                                              Shadow(
+                                                color: palette.ink.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                                blurRadius: 5,
+                                              ),
+                                            ],
                                           ),
-                                          blurRadius: 5,
                                         ),
-                                      ],
+                                    ],
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 6,
+                                  ),
+                                  child: Text(
+                                    look.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: palette.ink,
                                     ),
                                   ),
+                                ),
                               ],
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            child: Text(
-                              look.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: palette.ink,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -530,7 +636,7 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(isIndonesian ? 'Batal' : 'Cancel'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -538,187 +644,26 @@ class _PlanOutfitDialogState extends State<_PlanOutfitDialog> {
             foregroundColor: palette.onAction,
           ),
           onPressed:
-              _selectedLook == null || _occasionController.text.trim().isEmpty
+              _selectedOutfitId == null ||
+                  _occasionController.text.trim().isEmpty
               ? null
               : () => Navigator.pop(
                   context,
-                  _PlannedOutfit(
-                    look: _selectedLook!,
+                  PlannerEntry(
+                    day: widget.day,
+                    outfitId: _selectedOutfitId!,
                     occasion: _occasionController.text.trim(),
                     complete: current?.complete ?? false,
                   ),
                 ),
-          child: const Text('Save'),
+          child: Text(isIndonesian ? 'Simpan' : 'Save'),
         ),
       ],
     );
   }
 }
 
-class _WeekSummary extends StatelessWidget {
-  const _WeekSummary({required this.plannedCount});
-
-  final int plannedCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                'Week Planned',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: palette.ink,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.canvas,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '$plannedCount/7 Days',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: palette.ink,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: plannedCount / 7,
-              minHeight: 8,
-              backgroundColor: palette.canvas,
-              valueColor: AlwaysStoppedAnimation(palette.action),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            plannedCount == 7
-                ? 'Your outfits are ready for the whole week.'
-                : "You're on track! Plan ${7 - plannedCount} more outfits to complete your week.",
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              height: 1.4,
-              color: palette.inkMuted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CompactOutfit extends StatelessWidget {
-  const _CompactOutfit({
-    required this.outfit,
-    required this.onTap,
-    required this.onToggleComplete,
-  });
-
-  final _PlannedOutfit outfit;
-  final VoidCallback onTap;
-  final VoidCallback onToggleComplete;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    return Material(
-      color: palette.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(11),
-          child: Row(
-            children: [
-              Container(
-                width: 58,
-                height: 58,
-                clipBehavior: Clip.antiAlias,
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.all(Radius.circular(12)),
-                ),
-                child: PlaceholderImage(
-                  imagePath: outfit.look.imagePath,
-                  icon: Icons.checkroom_outlined,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      outfit.occasion,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: palette.ink,
-                        decoration: outfit.complete
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      outfit.look.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: palette.inkMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: outfit.complete ? 'Mark as planned' : 'Mark complete',
-                onPressed: onToggleComplete,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  outfit.complete
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: outfit.complete ? palette.accentInk : palette.inkMuted,
-                  size: 22,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FeaturedOutfit extends StatefulWidget {
+class _FeaturedOutfit extends StatelessWidget {
   const _FeaturedOutfit({
     required this.outfit,
     required this.onEdit,
@@ -732,314 +677,441 @@ class _FeaturedOutfit extends StatefulWidget {
   final VoidCallback onClear;
 
   @override
-  State<_FeaturedOutfit> createState() => _FeaturedOutfitState();
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final items = outfit.look.items;
+    return ClipRRect(
+      borderRadius: AppRadius.hero,
+      child: Container(
+        color: palette.surfaceMuted,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (items.isEmpty)
+              Center(
+                child: Icon(
+                  Icons.checkroom_outlined,
+                  size: 96,
+                  color: palette.accentInk,
+                ),
+              )
+            else
+              _OutfitCollage(items: items),
+            Positioned(
+              top: 14,
+              left: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.sheet,
+                  borderRadius: AppRadius.pill,
+                  boxShadow: const [AppDecorations.panelShadow],
+                ),
+                child: Text(
+                  outfit.occasion.isEmpty ? outfit.look.title : outfit.occasion,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    height: 18 / 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.ink,
+                  ),
+                ),
+              ),
+            ),
+            if (outfit.complete)
+              Positioned(
+                top: 14,
+                right: 14,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: palette.accentTint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 18,
+                    color: palette.accentInk,
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 14,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _RoundActionButton(
+                    key: const ValueKey('mark-complete'),
+                    icon: outfit.complete
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline,
+                    tooltip: outfit.complete
+                        ? (isIndonesian
+                              ? 'Tandai belum selesai'
+                              : 'Mark as planned')
+                        : (isIndonesian ? 'Tandai selesai' : 'Mark complete'),
+                    background: outfit.complete
+                        ? palette.accentTint
+                        : palette.sheet,
+                    foreground: outfit.complete
+                        ? palette.accentInk
+                        : palette.ink,
+                    onTap: onToggleComplete,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FilledButton(
+                      onPressed: onEdit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.action,
+                        foregroundColor: palette.onAction,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadius.pill,
+                        ),
+                        textStyle: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: Text(
+                        isIndonesian ? 'Atur outfit' : 'Edit outfit',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: palette.sheet,
+                    shape: const CircleBorder(),
+                    elevation: 2,
+                    shadowColor: palette.ink.withValues(alpha: 0.25),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: PopupMenuButton<_PlannerAction>(
+                        tooltip: isIndonesian
+                            ? 'Opsi outfit'
+                            : 'Outfit options',
+                        padding: EdgeInsets.zero,
+                        icon: Icon(Icons.more_horiz, color: palette.ink),
+                        color: palette.sheet,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadius.panel,
+                        ),
+                        onSelected: (action) {
+                          switch (action) {
+                            case _PlannerAction.edit:
+                              onEdit();
+                            case _PlannerAction.clear:
+                              onClear();
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: _PlannerAction.edit,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.edit_outlined,
+                                  size: 20,
+                                  color: palette.ink,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  isIndonesian ? 'Edit outfit' : 'Edit outfit',
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: _PlannerAction.clear,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: palette.actionInk,
+                                ),
+                                const SizedBox(width: 12),
+                                Text(
+                                  isIndonesian
+                                      ? 'Hapus jadwal'
+                                      : 'Clear schedule',
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _FeaturedOutfitState extends State<_FeaturedOutfit> {
-  bool _showOutfitActions = false;
+enum _PlannerAction { edit, clear }
+
+class _PlannerEmptyHero extends StatelessWidget {
+  const _PlannerEmptyHero({required this.dayName, required this.onPlan});
+
+  final String dayName;
+  final VoidCallback onPlan;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final outfit = widget.outfit;
-    return Column(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(30),
-          child: SizedBox(
-            height: 330,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  child: PlaceholderImage(
-                    imagePath: outfit.look.imagePath,
-                    icon: Icons.checkroom_outlined,
-                  ),
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted,
+        borderRadius: AppRadius.hero,
+      ),
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.checkroom_outlined, size: 64, color: palette.accentInk),
+            const SizedBox(height: 12),
+            Text(
+              isIndonesian
+                  ? 'Belum ada rencana untuk $dayName'
+                  : 'Nothing planned for $dayName',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.bricolageGrotesque(
+                fontSize: 20,
+                height: 26 / 20,
+                fontWeight: FontWeight.bold,
+                color: palette.ink,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onPlan,
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(isIndonesian ? 'Rencanakan outfit' : 'Plan outfit'),
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.action,
+                foregroundColor: palette.onAction,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
                 ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.transparent, palette.ink],
-                      stops: [0.35, 1],
+                shape: const RoundedRectangleBorder(
+                  borderRadius: AppRadius.pill,
+                ),
+                textStyle: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OutfitCollage extends StatelessWidget {
+  const _OutfitCollage({required this.items});
+
+  final List<LookItem> items;
+
+  static const _tilts = [-0.035, 0.03, -0.02, 0.04, -0.03];
+
+  List<Rect> _rectsFor(Size size, int count) {
+    final w = size.width;
+    final h = size.height;
+    if (count == 1) {
+      return [Rect.fromLTWH(w * 0.18, h * 0.08, w * 0.64, h * 0.62)];
+    }
+    final slots = [
+      Rect.fromLTWH(w * 0.22, h * 0.04, w * 0.56, h * 0.40),
+      Rect.fromLTWH(w * 0.05, h * 0.28, w * 0.43, h * 0.35),
+      Rect.fromLTWH(w * 0.55, h * 0.36, w * 0.40, h * 0.32),
+      Rect.fromLTWH(w * 0.34, h * 0.54, w * 0.32, h * 0.25),
+      Rect.fromLTWH(w * 0.73, h * 0.60, w * 0.23, h * 0.19),
+    ];
+    if (count == 2) return [slots[0], slots[1]];
+    return slots.take(count).toList();
+  }
+
+  IconData _iconFor(LookItem item) {
+    return switch (item.icon) {
+      'shoe' || 'shoes' => Icons.directions_walk_outlined,
+      'accessory' || 'accessories' => Icons.diamond_outlined,
+      _ => Icons.checkroom_outlined,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final rects = _rectsFor(constraints.biggest, items.length);
+        return Stack(
+          children: [
+            for (var i = 0; i < rects.length && i < items.length; i++)
+              Positioned.fromRect(
+                rect: rects[i],
+                child: Transform.rotate(
+                  angle: _tilts[i % _tilts.length],
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      borderRadius: AppRadius.panel,
+                      boxShadow: [AppDecorations.panelShadow],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: AppRadius.panel,
+                      child: PlaceholderImage(
+                        imagePath: items[i].imagePath,
+                        icon: _iconFor(items[i]),
+                        color: palette.sheet,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton.filledTonal(
-                        tooltip: 'Outfit options',
-                        onPressed: () => setState(
-                          () => _showOutfitActions = !_showOutfitActions,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: palette.canvas.withValues(
-                            alpha: 0.9,
-                          ),
-                          foregroundColor: palette.ink,
-                        ),
-                        icon: const Icon(Icons.more_vert),
-                      ),
-                      if (_showOutfitActions) ...[
-                        const SizedBox(height: 8),
-                        IconButton.filledTonal(
-                          tooltip: 'Edit outfit',
-                          onPressed: () {
-                            setState(() => _showOutfitActions = false);
-                            widget.onEdit();
-                          },
-                          style: IconButton.styleFrom(
-                            backgroundColor: palette.canvas.withValues(
-                              alpha: 0.9,
-                            ),
-                            foregroundColor: palette.ink,
-                          ),
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        const SizedBox(height: 8),
-                        IconButton.filledTonal(
-                          tooltip: 'Clear schedule',
-                          onPressed: () {
-                            setState(() => _showOutfitActions = false);
-                            widget.onClear();
-                          },
-                          style: IconButton.styleFrom(
-                            backgroundColor: palette.canvas.withValues(
-                              alpha: 0.9,
-                            ),
-                            foregroundColor: palette.ink,
-                          ),
-                          icon: const Icon(Icons.delete_outline_rounded),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(18, 34, 70, 18),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _WeekDateStrip extends StatelessWidget {
+  const _WeekDateStrip({
+    required this.dates,
+    required this.selectedDay,
+    required this.monthNames,
+    required this.onSelect,
+  });
+
+  final List<DateTime> dates;
+  final int selectedDay;
+  final List<String> monthNames;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (var i = 0; i < dates.length; i++)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Semantics(
+                button: true,
+                selected: i == selectedDay,
+                label: '${dates[i].day} ${monthNames[dates[i].month - 1]}',
+                child: GestureDetector(
+                  onTap: () => onSelect(i),
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedContainer(
+                    duration: AppMotion.state,
+                    height: i == selectedDay ? 64 : 52,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, palette.ink],
-                      ),
+                      color: i == selectedDay
+                          ? palette.accentTint
+                          : palette.sheet,
+                      borderRadius: AppRadius.field,
+                      border: i == selectedDay
+                          ? Border.all(color: palette.accentInk, width: 1.5)
+                          : null,
+                      boxShadow: i == selectedDay
+                          ? const [AppDecorations.cardShadow]
+                          : null,
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          'PLANNED OUTFIT',
+                          monthNames[dates[i].month - 1].substring(0, 3),
                           style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: palette.canvas,
+                            fontSize: 10,
+                            height: 13 / 10,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.3,
+                            color: i == selectedDay
+                                ? palette.accentInk
+                                : palette.inkMuted,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          outfit.occasion,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          '${dates[i].day}',
                           style: GoogleFonts.bricolageGrotesque(
-                            fontSize: 22,
-                            height: 27 / 22,
+                            fontSize: i == selectedDay ? 18 : 15,
+                            height: 1.1,
                             fontWeight: FontWeight.bold,
-                            color: palette.canvas,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          outfit.look.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            color: palette.canvas,
+                            color: palette.ink,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _outfitSlots.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            mainAxisExtent: 82,
-          ),
-          itemBuilder: (context, index) {
-            final slot = _outfitSlots[index];
-            final item = outfit.look.items
-                .where((item) => item.type.toLowerCase() == slot.itemType)
-                .firstOrNull;
-            return _OutfitItemCard(slot: slot, item: item);
-          },
-        ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton.tonalIcon(
-            style: FilledButton.styleFrom(
-              backgroundColor: palette.action,
-              foregroundColor: palette.onAction,
-            ),
-            onPressed: widget.onToggleComplete,
-            icon: Icon(
-              outfit.complete ? Icons.check_circle : Icons.check_circle_outline,
-            ),
-            label: Text(outfit.complete ? 'Planned' : 'Mark complete'),
-          ),
-        ),
       ],
     );
   }
 }
 
-class _OutfitItemCard extends StatelessWidget {
-  const _OutfitItemCard({required this.slot, required this.item});
+class _RoundActionButton extends StatelessWidget {
+  const _RoundActionButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    required this.background,
+    required this.foreground,
+  });
 
-  final _OutfitSlot slot;
-  final LookItem? item;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppColors.of(context);
-    final selectedItem = item;
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: 52,
-              height: 58,
-              child: selectedItem == null
-                  ? Container(
-                      color: palette.canvas,
-                      child: Icon(slot.icon, color: palette.accentInk),
-                    )
-                  : PlaceholderImage(
-                      imagePath: selectedItem.imagePath,
-                      icon: slot.icon,
-                    ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  slot.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: palette.inkMuted,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  item?.name ?? 'Not included',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OutfitSlot {
-  const _OutfitSlot(this.label, this.itemType, this.icon);
-
-  final String label;
-  final String itemType;
   final IconData icon;
-}
-
-const _outfitSlots = [
-  _OutfitSlot('Tops', 'top', Icons.checkroom_outlined),
-  _OutfitSlot('Bottom', 'bottom', Icons.checkroom_outlined),
-  _OutfitSlot('Accessories', 'accessory', Icons.diamond_outlined),
-  _OutfitSlot('Shoes', 'shoes', Icons.directions_walk_outlined),
-];
-
-class _EmptyDayCard extends StatelessWidget {
-  const _EmptyDayCard({required this.dayName, required this.onTap});
-
-  final String dayName;
+  final String tooltip;
   final VoidCallback onTap;
+  final Color background;
+  final Color foreground;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     return Material(
-      color: palette.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 74),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: palette.canvas,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.add, color: palette.accentInk),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Plan outfit for ${dayName.toLowerCase().substring(0, 1)}${dayName.toLowerCase().substring(1)}',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: palette.inkMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
+      color: background,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: palette.ink.withValues(alpha: 0.25),
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onTap,
+          padding: EdgeInsets.zero,
+          icon: Icon(icon, size: 22, color: foreground),
         ),
       ),
     );
@@ -1048,18 +1120,37 @@ class _EmptyDayCard extends StatelessWidget {
 
 class _PlannedOutfit {
   const _PlannedOutfit({
+    required this.outfitId,
     required this.look,
     required this.occasion,
     required this.complete,
   });
 
+  /// `outfit_looks.id`, the row the plan points at.
+  final String outfitId;
   final Look look;
   final String occasion;
   final bool complete;
+}
 
-  _PlannedOutfit copyWith({bool? complete}) => _PlannedOutfit(
-    look: look,
-    occasion: occasion,
-    complete: complete ?? this.complete,
-  );
+/// Joins planner rows with the combinations they point at. A row whose
+/// combination is gone (or not loaded yet) is skipped, not faked.
+Map<DateTime, _PlannedOutfit> _renderPlan(
+  Map<DateTime, PlannerEntry> entries,
+  List<SavedOutfit> outfits,
+  List<WardrobeItem> catalog,
+) {
+  final byId = {for (final outfit in outfits) outfit.id: outfit};
+  final plan = <DateTime, _PlannedOutfit>{};
+  for (final entry in entries.entries) {
+    final outfit = byId[entry.value.outfitId];
+    if (outfit == null) continue;
+    plan[dayKey(entry.key)] = _PlannedOutfit(
+      outfitId: outfit.id,
+      look: lookFromOutfit(outfit, catalog),
+      occasion: entry.value.occasion,
+      complete: entry.value.complete,
+    );
+  }
+  return plan;
 }
